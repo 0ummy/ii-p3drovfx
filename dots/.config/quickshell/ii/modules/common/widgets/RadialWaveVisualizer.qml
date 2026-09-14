@@ -16,6 +16,17 @@ Canvas { // High-performance silky-smooth radial wave visualizer
     property real waveBlur: 0
     property real barThickness: 10
 
+    function syncPoints(): void {
+        root.renderedPoints = root.points.slice();
+        root.requestPaint();
+    }
+
+    onPointsChanged: root.syncPoints()
+    onColorChanged: root.requestPaint()
+    onWaveOpacityChanged: root.requestPaint()
+    onWidthChanged: root.requestPaint()
+    onHeightChanged: root.requestPaint()
+
     // Frame animation loop for organic LERP interpolation
     FrameAnimation {
         running: root.live && root.points.length > 0
@@ -23,7 +34,7 @@ Canvas { // High-performance silky-smooth radial wave visualizer
             var n = root.points.length;
             if (n === 0) return;
             if (root.renderedPoints.length !== n) {
-                root.renderedPoints = root.points.slice();
+                root.syncPoints();
             } else {
                 var lerpSpeed = 0.20;
                 var arr = root.renderedPoints.slice();
