@@ -238,6 +238,14 @@ Singleton {
                 property list<string> recentQueries: []
                 property list<string> pinnedEntries: []
                 property list<var> panelUsage: []
+                // Calculator rows the user copied: { expression, result, time }.
+                property list<var> calculatorHistory: []
+                // qalc's cached exchange rates go stale silently; this gates
+                // the once-a-day refresh a currency conversion triggers.
+                property real exchangeRatesUpdatedAt: 0
+                // Ctrl+letter result keybinds: { letter, key, name, type,
+                // iconName, iconType, filePath, query }. See LauncherSearch.
+                property list<var> resultKeybinds: []
             }
 
             // Typing test scores. Only aggregate metrics are kept — never the
@@ -336,6 +344,8 @@ Singleton {
                     property string queueSortCriterion: "title"
                     property bool queueSortDescending: false
                     property bool coverExpanded: false
+                    // Immersive artwork layout: "side" keeps the whole cover beside the panels, "cover" crops it to fill the screen.
+                    property string immersiveArtLayout: "side"
                 }
             }
 
@@ -415,6 +425,9 @@ Singleton {
                 // The Outlook equivalent. Each entry includes the account,
                 // message attachment identity and a content digest.
                 property list<string> timetableOutlookIcsImports: []
+                // Dev tools page: the tool and category shown when it reopens.
+                property string devToolsToolId: ""
+                property string devToolsCategory: "all"
             }
 
             property JsonObject clipboard: JsonObject {

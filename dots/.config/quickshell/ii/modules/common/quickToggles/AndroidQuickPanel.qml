@@ -118,6 +118,9 @@ AbstractQuickPanel {
         config: root.layoutConfig
         persistedPages: root.pages
         columns: root.columns
+        cellWidth: root.baseCellWidth
+        cellHeight: root.baseCellHeight
+        spacing: root.spacing
         // Hold a fresh swap for exactly as long as the delegates take to slide
         // into their new slots, so a hesitating pointer cannot re-order the
         // grid while it is still visibly reflowing. Zero when animations are
@@ -163,7 +166,13 @@ AbstractQuickPanel {
         return types.map(type => QuickToggleCatalog.item(type, type, undefined, undefined, root.columns));
     }
 
-    readonly property var packedUnusedToggles: QuickToggleLayout.pack(root.unusedToggles, root.columns)
+    readonly property var packedUnusedToggles: QuickToggleLayout.pack(
+        root.unusedToggles,
+        root.columns,
+        root.baseCellWidth,
+        root.baseCellHeight,
+        root.spacing
+    )
     readonly property list<var> positionedUnusedToggles: QuickToggleLayout.positionedItems(
         root.unusedToggles,
         root.packedUnusedToggles,
@@ -179,7 +188,13 @@ AbstractQuickPanel {
     readonly property list<var> packedPages: {
         var result = [];
         for (var i = 0; i < geometryPages.length; i++)
-            result.push(QuickToggleLayout.pack(geometryPages[i] || [], root.columns));
+            result.push(QuickToggleLayout.pack(
+                geometryPages[i] || [],
+                root.columns,
+                root.baseCellWidth,
+                root.baseCellHeight,
+                root.spacing
+            ));
         return result;
     }
 
@@ -202,21 +217,21 @@ AbstractQuickPanel {
     // Calculate height for a specific page
     function pageHeight(pageIndex) {
         if (pageIndex < 0 || pageIndex >= root.pages.length)
-            return baseCellHeight + 8;
+            return baseCellHeight;
         var packedPage = packedPages[pageIndex];
         var rows = packedPage ? packedPage.rowsUsed : 0;
         var rowHeights = QuickToggleLayout.rowPixelHeights(
             packedPage, baseCellHeight, spacing, compactRowHeight, compactToggleTypes);
         if (!rowHeights)
-            return Math.max(baseCellHeight, rows * (baseCellHeight + spacing) - spacing) + 8;
+            return Math.max(baseCellHeight, rows * (baseCellHeight + spacing) - spacing);
         var total = 0;
         for (var i = 0; i < rowHeights.length; i++)
             total += rowHeights[i] + spacing;
-        return Math.max(baseCellHeight, total - spacing) + 8;
+        return Math.max(baseCellHeight, total - spacing);
     }
 
-    // Dynamic height based on current page + page indicators
-    readonly property real currentContentHeight: pageHeight(currentPage) + (editMode ? 14 : 0)
+    // Dynamic height based on current page
+    readonly property real currentContentHeight: Math.max(pageHeight(currentPage), editController.resizePreviewBottom) + (editMode ? 14 : 0)
 
     // How tall the panel is allowed to get, handed down by whoever hosts it.
     // Negative means unconstrained, which is what a host that does not measure
@@ -314,6 +329,7 @@ AbstractQuickPanel {
             anchors.horizontalCenter: parent.horizontalCenter
             width: root.gridWidth
             spacing: root.spacing
+            visible: fixedSlidersModel.count > 0
 
             readonly property real reveal: root.stageReveal(0)
             opacity: reveal
@@ -364,6 +380,7 @@ AbstractQuickPanel {
                     onOpenLocalSendDialog: root.openLocalSendDialog()
                     onOpenVpnDialog: root.openVpnDialog()
                     onOpenTailscaleDialog: root.openTailscaleDialog()
+                    onOpenKdeConnectDialog: root.openKdeConnectDialog()
                     onOpenDnsOverTlsDialog: root.openDnsOverTlsDialog()
                     onOpenIdleInhibitorDialog: root.openIdleInhibitorDialog()
                     onOpenScreenShaderDialog: root.openScreenShaderDialog()
@@ -384,7 +401,7 @@ AbstractQuickPanel {
                 y: -(1 - flickableContainer.reveal) * root.baseCellHeight * 0.7
             }
 
-            clip: true
+            clip: !root.editMode
 
             Flickable {
                 id: flickable
@@ -500,6 +517,7 @@ AbstractQuickPanel {
                                         onOpenLocalSendDialog: root.openLocalSendDialog()
                                         onOpenVpnDialog: root.openVpnDialog()
                                         onOpenTailscaleDialog: root.openTailscaleDialog()
+                                        onOpenKdeConnectDialog: root.openKdeConnectDialog()
                                         onOpenDnsOverTlsDialog: root.openDnsOverTlsDialog()
                                         onOpenIdleInhibitorDialog: root.openIdleInhibitorDialog()
                                         onOpenScreenShaderDialog: root.openScreenShaderDialog()
@@ -755,6 +773,7 @@ AbstractQuickPanel {
                                 onOpenLocalSendDialog: root.openLocalSendDialog()
                                 onOpenVpnDialog: root.openVpnDialog()
                                 onOpenTailscaleDialog: root.openTailscaleDialog()
+                                onOpenKdeConnectDialog: root.openKdeConnectDialog()
                                 onOpenDnsOverTlsDialog: root.openDnsOverTlsDialog()
                                 onOpenIdleInhibitorDialog: root.openIdleInhibitorDialog()
                                 onOpenScreenShaderDialog: root.openScreenShaderDialog()

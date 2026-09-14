@@ -16,6 +16,13 @@ Singleton {
     property alias sidebarRightOpen: root.dashboardPanelOpen // Until all sidebars naming is fixed
 
     property bool barOpen: true
+    // Driven by PresetTransition while a preset is being applied. The bar slides
+    // off its edge (presetBarHidden) during the reload + widget stages and the
+    // palette crossfades (presetRecoloring) instead of snapping. They live here,
+    // not on PresetTransition, because the bar and MaterialThemeLoader already
+    // react to GlobalStates reliably.
+    property bool presetBarHidden: false
+    property bool presetRecoloring: false
     property bool phoneCameraRunning: false
     property bool phoneMicRunning: false
     property int mediaModeCount: 0
@@ -28,6 +35,8 @@ Singleton {
     // intent so shortcuts, future quick toggles and MPRIS Raise share a route.
     property int mediaModeRequestSerial: 0
     property string mediaModeRequestedAction: ""
+    // Immersive Media Mode's player options sheet; a global flag so IPC can open it for testing.
+    property bool mediaModeImmersiveOptionsOpen: false
     property int widgetReStackTrigger: 0
 
     function requestMediaMode(action = "toggle") {
@@ -103,6 +112,16 @@ Singleton {
     property bool oskOpen: false
     property bool overlayOpen: false
     property bool overviewOpen: false
+    // The ii family can route its Overview entry points to the Tablet Family's
+    // existing app drawer. overviewOpen remains the canonical public intent so
+    // legacy close/toggle assignments still affect whichever surface is active;
+    // overviewSurfaceOpen answers what the user can currently see.
+    readonly property bool overviewUsesAppDrawer: PanelFamily.isIi
+        && (Config.options?.overview?.useAppDrawer ?? false)
+    readonly property bool classicOverviewOpen: root.overviewOpen
+        && !root.overviewUsesAppDrawer
+    readonly property bool overviewSurfaceOpen: root.overviewUsesAppDrawer
+        ? root.appDrawerOpen : root.overviewOpen
     property bool searchOnlyMode: false
     // Snapshot before the Overview receives focus. Window-management actions
     // must never target the layer-shell surface that hosts Search itself.
@@ -159,8 +178,9 @@ Singleton {
     }
     readonly property bool overviewBackgroundActive: {
         const background = Config.options && Config.options.background;
+        const allowOverviewBg = Config.options && Config.options.overview && Config.options.overview.animationStyle !== "none";
         return Boolean(background && background.zoomOutEnabled
-            && (root.overviewOpen || root.cheatsheetOpen || root.scratchpadOpen || root.usageOpen || root.modesOpen));
+            && ((root.classicOverviewOpen && allowOverviewBg) || root.cheatsheetOpen || root.scratchpadOpen || root.usageOpen || root.modesOpen));
     }
 
     // BackgroundRoot owns one controller per monitor. Other background surfaces
@@ -719,7 +739,7 @@ Singleton {
             return;
         // Full-screen modes over the same desktop close first rather than
         // having the mode layered under them.
-        root.overviewOpen = false;
+        root.closeOverview();
         root.sessionOpen = false;
         root._editRequestedMonitor = monitor;
         root.editModeMonitor = monitor !== "" ? monitor
@@ -1198,6 +1218,10 @@ Singleton {
     // LocalSend transfer popup
     property bool localSendPopupOpen: false
     property var localSendPopupTransfer: null
+    // Search's "Send with LocalSend" asks the dashboard to show its dialog. A
+    // flag rather than a signal: the dashboard content may not exist until the
+    // sidebar that hosts it opens, and it consumes the request once it does.
+    property bool localSendDialogPending: false
 
     // Media Popup placement (transient, non-persistent)
     property rect mediaPopupRect: Qt.rect(0, 0, 0, 0)
@@ -1263,10 +1287,55 @@ Singleton {
         root.videoEditorPopupOpen = true;
     }
 
+    property bool videoEditorRenderPageOpen: false
+    property string videoEditorRenderState: "rendering"
+    property real videoEditorRenderProgress: 0.0
+    property string videoEditorRenderFormat: "mp4"
+    property string videoEditorRenderError: ""
+
+    signal videoEditorMockRender(state: string, progress: real, format: string, errorMsg: string)
+    signal videoEditorBackRequested()
+
     IpcHandler {
         target: "launchVideoEditor"
         function handle(path: string): void {
             root.launchVideoEditor(path);
+        }
+    }
+
+    IpcHandler {
+        target: "videoEditorRender"
+        function mock(state: string, progress: real, format: string, errorMsg: string): void {
+            if (!root.videoEditorPath || root.videoEditorPath === "") {
+                root.videoEditorPath = "/home/pedro/Videos/recording_2026-09-01_00.52.23.mp4";
+            }
+            root.videoEditorRenderState = state || "rendering";
+            root.videoEditorRenderProgress = Number(progress >= 0 ? progress : 0);
+            root.videoEditorRenderFormat = format || "mp4";
+            root.videoEditorRenderError = errorMsg || "";
+            root.videoEditorRenderPageOpen = true;
+            root.videoEditorPopupOpen = false;
+            root.videoEditorOpen = true;
+            root.videoEditorMockRender(state, progress, format, errorMsg);
+        }
+        function open(path: string): void {
+            root.videoEditorRenderPageOpen = false;
+            if (path && path !== "") {
+                root.videoEditorPath = path;
+            } else if (!root.videoEditorPath || root.videoEditorPath === "") {
+                root.videoEditorPath = "/home/pedro/Videos/recording_2026-09-01_00.52.23.mp4";
+            }
+            root.videoEditorPopupOpen = false;
+            root.videoEditorOpen = true;
+        }
+        function close(): void {
+            root.videoEditorRenderPageOpen = false;
+            root.videoEditorPopupOpen = false;
+            root.videoEditorOpen = false;
+        }
+        function back(): void {
+            root.videoEditorRenderPageOpen = false;
+            root.videoEditorBackRequested();
         }
     }
 
@@ -1547,6 +1616,8 @@ Singleton {
     }
 
     readonly property bool searchConnectActive: {
+        if (root.overviewUsesAppDrawer)
+            return false;
         if (!connectModeActive)
             return false;
         if (root.searchCenterMode)
@@ -1562,7 +1633,7 @@ Singleton {
     // while it is enabled. Its PanelWindow chooses the configured target
     // monitor, so ownership must not depend on the monitor that opened it.
     readonly property bool floatingNotchOwnsSearch: {
-        if (!Config.ready || !root.overviewOpen)
+        if (!Config.ready || !root.classicOverviewOpen)
             return false;
         if (root.searchCenterMode)
             return false;
@@ -1756,6 +1827,11 @@ Singleton {
         animatedLeftSidebarWidth = leftSidebarTargetWidth;
         animatedRightSidebarWidth = rightSidebarTargetWidth;
         root.enforceSidebarStyle();
+        // Warm the preset chain: touching PresetTransition instantiates it (and,
+        // through its Connections, PresetStore), so the staged transition is
+        // ready to catch applyFinished and the `presetStore` IPC is callable
+        // whether or not the settings window has been opened yet.
+        void PresetTransition.active;
         // Instantiate sidebars immediately on startup on the primary/focused screen to keep them warm
         Qt.callLater(() => {
             root.activeLeftSidebarMonitor = Hyprland.focusedMonitor?.name ?? Quickshell.primaryScreen?.name ?? "";
@@ -1876,23 +1952,39 @@ Singleton {
     // family because IPC, keybinds and the dock all open it from outside the drawer itself.
     property bool appDrawerOpen: false
     property string activeAppDrawerMonitor: ""
+    readonly property bool appDrawerAvailable: PanelFamily.isTablet || root.overviewUsesAppDrawer
 
     /// A search panel the drawer should open straight into, empty for the plain grid. Set
     /// by whatever asked for the drawer, so a dock button can be "clipboard" rather than
     /// "the drawer, then find clipboard".
     property string appDrawerTool: ""
+    /// Initial query supplied by type-to-search or an external Search request.
+    /// It is an intent, not a second live binding to the drawer's TextField.
+    property string appDrawerQuery: ""
+    property int appDrawerRequest: 0
 
     function openAppDrawer(monitorName) {
+        root.appDrawerQuery = "";
         root.appDrawerTool = "";
         root._showAppDrawer(monitorName);
     }
 
-    function openAppDrawerTool(monitorName, toolId) {
+    function openAppDrawerSearch(monitorName, query) {
+        root.appDrawerTool = "";
+        root.appDrawerQuery = String(query ?? "");
+        root._showAppDrawer(monitorName);
+    }
+
+    function openAppDrawerTool(monitorName, toolId, initialQuery = "") {
         root.appDrawerTool = toolId ?? "";
+        root.appDrawerQuery = String(initialQuery ?? "");
         root._showAppDrawer(monitorName);
     }
 
     function _showAppDrawer(monitorName) {
+        if (!root.appDrawerAvailable)
+            return;
+        root.activeSearchQuery = "";
         // One full-screen tablet overlay at a time. Android never stacks the launcher on
         // Overview either, and here it is also a correctness matter: each of these surfaces
         // photographs the screen for its own blurred backdrop, so one opened over another
@@ -1900,7 +1992,13 @@ Singleton {
         // the desktop should have been. See tabletOverlayVisible.
         root.recentsOpen = false;
         root.activeAppDrawerMonitor = monitorName || Hyprland.focusedMonitor?.name || "";
+        root.appDrawerRequest++;
         root.appDrawerOpen = true;
+        // Keep the shared file-search producer aligned after opening, so
+        // Type-to-Search observes the seeded query on the active surface. A
+        // freshly loaded empty TextField would not emit a change that clears a
+        // query left by classic Search.
+        LauncherSearch.query = root.appDrawerQuery;
     }
 
     // ── Which tablet overlays are actually on screen ─────────────────────────
@@ -1939,6 +2037,8 @@ Singleton {
     }
 
     function toggleAppDrawer(monitorName) {
+        if (!root.appDrawerAvailable)
+            return;
         // Reopening on a different screen moves the drawer there instead of closing it, so
         // the gesture is never a no-op on the screen it was made on. Same rule as the
         // sidebars — see TouchGestureActionRegistry.shouldCloseOnScreen.
@@ -1948,6 +2048,19 @@ Singleton {
             return;
         }
         root.openAppDrawer(name);
+    }
+
+    function toggleAppDrawerTool(monitorName, toolId, initialQuery = "") {
+        if (!root.appDrawerAvailable)
+            return;
+        const name = monitorName || Hyprland.focusedMonitor?.name || "";
+        const sameMonitor = !name || !root.activeAppDrawerMonitor
+            || root.activeAppDrawerMonitor === name;
+        if (root.appDrawerOpen && sameMonitor && root.appDrawerTool === String(toolId ?? "")) {
+            root.appDrawerOpen = false;
+            return;
+        }
+        root.openAppDrawerTool(name, toolId, initialQuery);
     }
 
     // ── Hub mode (tablet family) ─────────────────────────────────────────────
@@ -2067,17 +2180,59 @@ Singleton {
         root.dashboardPanelOpen = true;
     }
 
-    function toggleSearch(monitorName) {
-        if (root.overviewOpen) {
+    // ── Primary Overview routing (ii family) ───────────────────────────────
+    // Callers asking for the Overview should not know which implementation is
+    // selected. Dedicated tool/search requests are routed below as well, so the
+    // experimental drawer remains a complete keyboard-first replacement.
+    function toggleOverview(monitorName) {
+        if (root.overviewUsesAppDrawer) {
+            root.toggleAppDrawer(monitorName);
+            return;
+        }
+        root.toggleClassicOverview(monitorName);
+    }
+
+    function openOverview(monitorName) {
+        if (root.overviewUsesAppDrawer) {
+            root.openAppDrawer(monitorName);
+            return;
+        }
+        root.openClassicOverview(monitorName);
+    }
+
+    function closeOverview() {
+        if (root.overviewUsesAppDrawer) {
             root.overviewOpen = false;
+            root.appDrawerOpen = false;
         } else {
-            root.captureSearchTargetWindow();
-            root.activeSearchMonitor = monitorName || Hyprland.focusedMonitor?.name || "";
-            root.overviewOpen = true;
+            root.overviewOpen = false;
         }
     }
 
-    function openSearch(monitorName) {
+    /**
+     * Close whichever launcher a Search panel is hosted in.
+     *
+     * The panels are shared: the ii overview hosts them, and so does the app drawer — in
+     * the ii family when it replaces the overview, and in the tablet family always. They
+     * used to close with `overviewOpen = false`, which leaves the tablet drawer open, so
+     * "open this file" or "paste this" happened behind the drawer that was still covering
+     * the screen — and a paste typed Ctrl+V into the drawer's own search field.
+     */
+    function closeSearchSurfaces() {
+        root.overviewOpen = false;
+        if (root.appDrawerOpen)
+            root.appDrawerOpen = false;
+    }
+
+    function toggleClassicOverview(monitorName) {
+        if (root.overviewOpen) {
+            root.overviewOpen = false;
+        } else {
+            root.openClassicOverview(monitorName);
+        }
+    }
+
+    function openClassicOverview(monitorName) {
         // A panel can be requested from a row after Search is already open.
         // Keep the opening snapshot in that case: the active surface is now
         // the Overview, not the application the action must operate on.
@@ -2087,7 +2242,27 @@ Singleton {
         root.overviewOpen = true;
     }
 
+    // Compatibility names used by launcher-only callers. Under the replacement
+    // they preserve an already prepared query instead of opening a blank drawer.
+    function toggleSearch(monitorName) {
+        root.toggleOverview(monitorName);
+    }
+
+    function openSearch(monitorName) {
+        if (root.overviewUsesAppDrawer) {
+            const query = root.activeSearchQuery || LauncherSearch.query || "";
+            root.activeSearchQuery = "";
+            root.openAppDrawerSearch(monitorName, query);
+            return;
+        }
+        root.openClassicOverview(monitorName);
+    }
+
     function toggleSearchOnly(monitorName) {
+        if (root.overviewUsesAppDrawer) {
+            root.toggleAppDrawer(monitorName);
+            return;
+        }
         const requestedMonitor = monitorName || "";
         const sameMonitor = requestedMonitor === ""
             || root.activeSearchMonitor === ""
@@ -2108,6 +2283,10 @@ Singleton {
             return;
         if (requested === "fileBrowser")
             root.clearFileBrowserSearchResults();
+        if (root.overviewUsesAppDrawer) {
+            root.openAppDrawerTool(monitorName, requested, initialQuery);
+            return;
+        }
         root.searchPendingPanel = requested;
         root.searchPendingPanelQuery = String(initialQuery ?? "");
         root.searchPanelNavigationRequest++;
@@ -2127,6 +2306,10 @@ Singleton {
         root.fileBrowserSearchResults = results;
         root.fileBrowserSearchQuery = String(query ?? "");
         root.fileBrowserSearchRequest++;
+        if (root.overviewUsesAppDrawer) {
+            root.openAppDrawerTool(monitorName, "fileBrowser", "");
+            return;
+        }
         root.searchPendingPanel = "fileBrowser";
         root.searchPendingPanelQuery = "";
         root.searchPanelNavigationRequest++;
@@ -2165,6 +2348,26 @@ Singleton {
     }
 
     onOverviewOpenChanged: {
+        if (root.overviewUsesAppDrawer) {
+            // overviewOpen remains the compatibility boundary for existing
+            // callers. Mirror it into the selected implementation, while
+            // avoiding a second request when the drawer initiated the change.
+            if (root.overviewOpen) {
+                root.captureSearchTargetWindow();
+                resetSearchOnlyModeTimer.stop();
+                if (root.activeSearchMonitor === "")
+                    root.activeSearchMonitor = root.activeAppDrawerMonitor
+                        || Hyprland.focusedMonitor?.name || "";
+                if (!root.appDrawerOpen)
+                    root.openAppDrawer(root.activeSearchMonitor);
+            } else {
+                root.appDrawerOpen = false;
+                root.activeSearchMonitor = "";
+                root.searchPanelActive = false;
+                resetSearchOnlyModeTimer.start();
+            }
+            return;
+        }
         if (root.overviewOpen) {
             // Some shortcuts and IPC entry points assign overviewOpen
             // directly. Capture here as the common synchronous boundary,
@@ -2182,6 +2385,25 @@ Singleton {
             root.searchPanelActive = false;
             resetSearchOnlyModeTimer.start();
         }
+    }
+
+    onAppDrawerOpenChanged: {
+        if (root.overviewUsesAppDrawer && root.overviewOpen !== root.appDrawerOpen)
+            root.overviewOpen = root.appDrawerOpen;
+    }
+
+    onOverviewUsesAppDrawerChanged: {
+        // A live implementation swap must not leave the old surface or its
+        // exclusive keyboard focus behind. The next explicit action opens the
+        // newly selected implementation.
+        root.overviewOpen = false;
+        root.appDrawerOpen = false;
+        root.searchOnlyMode = false;
+    }
+
+    onAppDrawerAvailableChanged: {
+        if (!root.appDrawerAvailable)
+            root.appDrawerOpen = false;
     }
 
     onAnimatedLeftSidebarWidthChanged: {}
@@ -2433,6 +2655,32 @@ Singleton {
 
         function chooseFolder(): void {
             LocalMediaSelection.chooseMusicFolder();
+        }
+
+        // Immersive frontend: "side" keeps the whole cover, "cover" fills the screen.
+        function setImmersiveLayout(layout: string): void {
+            Persistent.states.background.mediaMode.immersiveArtLayout = layout === "cover" ? "cover" : "side";
+        }
+
+        function setPanelsVisible(visible: bool): void {
+            Persistent.states.background.mediaMode.coverExpanded = !visible;
+        }
+
+        function setImmersiveOptionsOpen(open: bool): void {
+            root.mediaModeImmersiveOptionsOpen = open;
+        }
+
+        // Manual music video background for the open Media Mode session.
+        function setMusicVideo(on: bool): void {
+            if (on)
+                MusicVideoService.start();
+            else
+                MusicVideoService.stop();
+        }
+
+        // Sync diagnostics: phase, measured drift, playback speed and seek lead.
+        function musicVideoStatus(): string {
+            return MusicVideoService.debugStatus();
         }
     }
 }

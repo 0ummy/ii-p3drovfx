@@ -25,6 +25,7 @@ import qs.modules.common.quickToggleDialogs.darkMode
 import qs.modules.common.quickToggleDialogs.localSend
 import qs.modules.common.quickToggleDialogs.vpn
 import qs.modules.common.quickToggleDialogs.tailscale
+import qs.modules.common.quickToggleDialogs.kdeConnect
 import qs.modules.common.quickToggleDialogs.dnsOverTls
 import qs.modules.common.quickToggleDialogs.idleInhibitor
 import qs.modules.common.quickToggleDialogs.screenShader
@@ -36,6 +37,9 @@ Item {
     id: root
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     property int sidebarPadding: 10
+    // When the outer dashboard tree is retained, preheat its async children
+    // while hidden so the next open does not compete with the width animation.
+    property bool keepWarm: false
     property bool showAudioOutputDialog: false
     property bool showAudioInputDialog: false
     property bool showBluetoothDialog: false
@@ -45,6 +49,7 @@ Item {
     property bool showLocalSendDialog: false
     property bool showVpnDialog: false
     property bool showTailscaleDialog: false
+    property bool showKdeConnectDialog: false
     property bool showDnsOverTlsDialog: false
     property bool showIdleInhibitorDialog: false
     property bool showScreenShaderDialog: false
@@ -66,9 +71,19 @@ Item {
         GlobalStates.adjustDashboardBluetoothDialogOpenCount(open ? 1 : -1);
     }
 
+    // Search's "Send with LocalSend" queues the file and leaves this flag for
+    // whichever dashboard is on screen once the sidebar is open.
+    function consumeLocalSendRequest(): void {
+        const hostOpen = root.isLoadedOnLeft ? GlobalStates.sidebarLeftOpen : GlobalStates.sidebarRightOpen;
+        if (!GlobalStates.localSendDialogPending || !hostOpen)
+            return;
+        GlobalStates.localSendDialogPending = false;
+        root.showLocalSendDialog = true;
+    }
+
     onShowWifiDialogChanged: root.publishWifiDialogState(root.showWifiDialog)
     onShowBluetoothDialogChanged: root.publishBluetoothDialogState(root.showBluetoothDialog)
-    readonly property bool anyDialogVisible: showAudioOutputDialog || showAudioInputDialog || showBluetoothDialog || showNightLightDialog || showWifiDialog || showDarkModeDialog || showLocalSendDialog || showVpnDialog || showTailscaleDialog || showDnsOverTlsDialog || showIdleInhibitorDialog || showScreenShaderDialog || showModesDialog
+    readonly property bool anyDialogVisible: showAudioOutputDialog || showAudioInputDialog || showBluetoothDialog || showNightLightDialog || showWifiDialog || showDarkModeDialog || showLocalSendDialog || showVpnDialog || showTailscaleDialog || showKdeConnectDialog || showDnsOverTlsDialog || showIdleInhibitorDialog || showScreenShaderDialog || showModesDialog
     property bool editMode: false
     property bool isLoadedOnLeft: false
     readonly property bool dashboardSidebarAnimating: isLoadedOnLeft
@@ -135,16 +150,15 @@ Item {
 
     onCompactModeRequiredChanged: compactBottomRequestedExpanded = false
 
-    // The optimized default incubates heavy delegates after the outer motion.
-    // The explicit animation opt-in instead loads them with the open request,
-    // so their entrance choreography starts while the sidebar itself slides.
+    // Retained dashboards preheat heavy delegates while hidden. Cold dashboards
+    // start their asynchronous Loaders at the open request, regardless of the
+    // optional decorative entrance choreography.
     property bool deferredContentReady: false
     function activateDeferredContent() {
         deferredContentReady = PerformancePolicy.nextDeferredContentReady(
             deferredContentReady,
             GlobalStates.sidebarRightOpen,
-            root.dashboardSidebarAnimating,
-            root.entranceAnimationsEnabled
+            root.keepWarm
         );
     }
 
@@ -163,6 +177,7 @@ Item {
             root.showAudioOutputDialog = true;
             GlobalStates.requestVolumeDialog = false;
         }
+        root.consumeLocalSendRequest();
         root.activateDeferredContent();
         if (GlobalStates.sidebarRightOpen)
             root.queueContentEntrance();
@@ -175,10 +190,13 @@ Item {
 
     Connections {
         target: GlobalStates
+        function onLocalSendDialogPendingChanged() {
+            root.consumeLocalSendRequest();
+        }
         function onSidebarRightOpenChanged() {
             if (GlobalStates.sidebarRightOpen) {
-                // Let target-width bindings start the outer animation first.
-                Qt.callLater(root.activateDeferredContent);
+                root.consumeLocalSendRequest();
+                root.activateDeferredContent();
                 root.queueContentEntrance();
             } else {
                 root.entrancePending = false;
@@ -190,6 +208,7 @@ Item {
                 root.showLocalSendDialog = false;
                 root.showVpnDialog = false;
                 root.showTailscaleDialog = false;
+                root.showKdeConnectDialog = false;
                 root.showDnsOverTlsDialog = false;
                 root.showIdleInhibitorDialog = false;
                 root.showScreenShaderDialog = false;
@@ -319,6 +338,7 @@ Item {
                     editMode: root.editMode
                     onOpenVpnDialog: root.showVpnDialog = true
                     onOpenTailscaleDialog: root.showTailscaleDialog = true
+                    onOpenKdeConnectDialog: root.showKdeConnectDialog = true
                 }
             }
 
@@ -331,6 +351,7 @@ Item {
                     entranceTrigger: root.entranceTrigger
                     onOpenVpnDialog: root.showVpnDialog = true
                     onOpenTailscaleDialog: root.showTailscaleDialog = true
+                    onOpenKdeConnectDialog: root.showKdeConnectDialog = true
                     onOpenDnsOverTlsDialog: root.showDnsOverTlsDialog = true
                     onOpenScreenShaderDialog: root.showScreenShaderDialog = true
                 }
@@ -433,6 +454,7 @@ Item {
                     anchors.bottom: parent.bottom
                     height: adaptiveGroups.animatedBottomHeight
                     forceCollapsed: root.bottomForceCollapsed
+                    keepWarm: root.keepWarm
                     outerSidebarAnimating: root.dashboardSidebarAnimating
                     entranceTrigger: root.entranceTrigger
                     onCollapseRequested: shouldCollapse => {
@@ -509,6 +531,13 @@ Item {
         shownPropertyString: "showTailscaleDialog"
         dialogRadius: sidebarRightBackground.defaultRadius
         dialog: TailscaleDialog {}
+    }
+
+    DialogHostLoader {
+        owner: root
+        shownPropertyString: "showKdeConnectDialog"
+        dialogRadius: sidebarRightBackground.defaultRadius
+        dialog: KdeConnectDialog {}
     }
 
     DialogHostLoader {
@@ -824,7 +853,7 @@ Item {
                 anchors {
                     right: parent.right
                     rightMargin: 10
-                    verticalCenter: buttonArea.verticalCenter
+                    verticalCenter: parent.verticalCenter
                 }
                 color: Appearance.colors.colLayer1
                 padding: 4

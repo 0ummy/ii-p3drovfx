@@ -28,16 +28,17 @@ RippleButton {
     property real _taskDotScale: 1
     property bool _entranceDone: true
 
+    opacityBehaviorEnabled: _entranceDone
+    scaleBehaviorEnabled: _entranceDone
     opacity: _entranceDone ? 1 : _entranceOpacity
-    scale: _entranceDone ? 1 : _entranceScale
+    visualScale: _entranceDone ? 1 : _entranceScale
     transform: Translate {
         x: button._entranceDone ? 0 : button._entranceTranslateX
         y: button._entranceDone ? 0 : button._entranceTranslateY
     }
 
     function finishEntrance() {
-        if (entranceController.item)
-            entranceController.item.stop();
+        entranceStarter.stop();
         _entranceDone = true;
         _entranceOpacity = 1;
         _entranceScale = 1;
@@ -57,15 +58,15 @@ RippleButton {
         _entranceTranslateX = -15;
         _entranceTranslateY = -10;
         _taskDotScale = 0;
-        Qt.callLater(function() {
-            if (button.entranceAnimationsEnabled && entranceController.item)
-                entranceController.item.restart();
-        });
+        entranceStarter.requestStart();
     }
 
     onEntranceKeyChanged: resetAndAnimate()
     onEntranceAnimationsEnabledChanged: entranceAnimationsEnabled ? resetAndAnimate() : finishEntrance()
-    Component.onCompleted: finishEntrance()
+    // A day delegate can be incubated after CalendarWidget has already issued
+    // an entrance key. Re-run the setup here so the completion hook does not
+    // cancel the request made while the delegate was being constructed.
+    Component.onCompleted: entranceKey > 0 ? resetAndAnimate() : finishEntrance()
 
     Loader {
         id: entranceController
@@ -91,6 +92,12 @@ RippleButton {
         }
     }
 
+    DeferredAnimationStarter {
+        id: entranceStarter
+        controller: entranceController
+        enabled: button.entranceAnimationsEnabled
+    }
+
     Layout.fillWidth: false
     Layout.fillHeight: false
     // The grid is the tallest thing in the sidebar's bottom group, so the cell
@@ -109,13 +116,8 @@ RippleButton {
         scale: button._taskDotScale
         visible: taskList.length > 0 && isToday !== -1 && !bold
         color: toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
-        anchors {
-            top: button.compactCell ? undefined : parent.top
-            left: button.compactCell ? undefined : parent.left
-            bottom: button.compactCell ? parent.bottom : undefined
-            horizontalCenter: button.compactCell ? parent.horizontalCenter : undefined
-            margins: button.compactCell ? 1 : 4
-        }
+        x: button.compactCell ? Math.round((button.width - width) / 2) : 4
+        y: button.compactCell ? button.height - height - 1 : 4
     }
 
     LazyLoader {
@@ -134,10 +136,9 @@ RippleButton {
 
         component: CalendarPopup {
             id: popup
-            parent: button.QsWindow?.contentItem // i cant believe this works..
+            parent: button.QsWindow?.contentItem
             scale: popupLoader.itemScale
             opacity: popupLoader.itemOpacity
-            
 
             x: {
                 if (!button.QsWindow) return 0;
@@ -156,7 +157,6 @@ RippleButton {
                 return Math.max(0, Math.min(preferred, parent.height - popup.height));
             }
         }
-        
     }
     
     MouseArea {

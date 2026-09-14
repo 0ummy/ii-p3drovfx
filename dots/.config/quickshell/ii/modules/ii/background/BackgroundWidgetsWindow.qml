@@ -424,10 +424,10 @@ PanelWindow {
         return disp * widgetsParallaxFactor * bgWidgetsWindow.widgetsParallaxOffset;
     }
 
-    readonly property bool overviewOpen: GlobalStates.overviewOpen
+    readonly property bool overviewOpen: GlobalStates.classicOverviewOpen
 
     readonly property bool zoomInStyle: !videoEffectsDisabled && Config.options.overview.scrollingStyle.zoomStyle === "in"
-    readonly property bool showOpeningAnimation: Config.options.overview.showOpeningAnimation
+    readonly property bool showOpeningAnimation: Config.options.overview.showOpeningAnimation && Config.options.overview.animationStyle !== "none"
     readonly property bool isScrollingLayout: Persistent.states.hyprland.layout === "scrolling"
     readonly property var zoomLevels: ({
         "in": { default: 1.04, zoomed: 1 },
@@ -443,55 +443,14 @@ PanelWindow {
     readonly property bool isMaterialShapeOverview: overviewController && overviewController.isMaterialShape && overviewAnimationVisible
 
     Item {
-        id: materialShapeMaskContainer
-        x: 0
-        y: 0
-        width: bgWidgetsWindow.screen.width
-        height: bgWidgetsWindow.screen.height
-        visible: bgWidgetsWindow.isMaterialShapeOverview
-
-        MaterialShape {
-            id: materialShapeMask
-            anchors.centerIn: parent
-            width: bgWidgetsWindow.overviewController ? bgWidgetsWindow.overviewController.maskTargetDiameter : 0
-            height: bgWidgetsWindow.overviewController ? bgWidgetsWindow.overviewController.maskTargetDiameter : 0
-            shapeString: bgWidgetsWindow.overviewController ? bgWidgetsWindow.overviewController.currentMaterialShape : "Flower"
-            color: "#ffffff"
-
-            transform: [
-                Scale {
-                    origin.x: materialShapeMask.width / 2
-                    origin.y: materialShapeMask.height / 2
-                    xScale: bgWidgetsWindow.overviewController ? bgWidgetsWindow.overviewController.maskScale : 1.0
-                    yScale: bgWidgetsWindow.overviewController ? bgWidgetsWindow.overviewController.maskScale : 1.0
-                },
-                Rotation {
-                    origin.x: materialShapeMask.width / 2
-                    origin.y: materialShapeMask.height / 2
-                    angle: bgWidgetsWindow.overviewController ? bgWidgetsWindow.overviewController.maskRotation : 0.0
-                }
-            ]
-        }
-    }
-
-    ShaderEffectSource {
-        id: materialShapeMaskSource
-        sourceItem: materialShapeMaskContainer
-        hideSource: true
-        live: bgWidgetsWindow.isMaterialShapeOverview
-        visible: false
-    }
-
-    Item {
         id: transformContainer
         anchors.fill: parent
 
-        layer.enabled: bgWidgetsWindow.isMaterialShapeOverview
-        layer.effect: MultiEffect {
-            maskEnabled: true
-            maskSource: materialShapeMaskSource
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1.0
+        // Match the wallpaper's stable layer lifetime: opening only changes
+        // shader uniforms, without reallocating the fullscreen source texture.
+        layer.enabled: bgWidgetsWindow.overviewController && bgWidgetsWindow.overviewController.isMaterialShape
+        layer.effect: OverviewMaterialMask {
+            controller: bgWidgetsWindow.overviewController
         }
 
         opacity: GlobalStates.isMediaModeActiveForScreen(bgWidgetsWindow.screen ? bgWidgetsWindow.screen.name : "")
@@ -545,6 +504,7 @@ PanelWindow {
             id: lockPreview
             anchors.fill: parent
             z: 5
+            asynchronous: true
             // Kept alive by the tab's SCALAR, not by its boolean: the surface
             // fades in over the desktop and has to outlive the flip back long
             // enough to fade out again. Built on the boolean alone, it
@@ -552,8 +512,14 @@ PanelWindow {
             // that had no motion, while the widgets and the wallpaper's own
             // treatments were already cross-fading around it.
             opacity: GlobalStates.editTabProgress
-            active: GlobalStates.editTabProgress > 0.001 && bgWidgetsWindow.isTargetMonitor
+            // Build the preview while Edit Mode is already open, instead of
+            // constructing the complete lock surface on the first tab click.
+            // It stays out of the scene while the desktop tab is active, so
+            // preloading does not add another full-screen composition pass.
+            active: (GlobalStates.editMode || GlobalStates.editTabProgress > 0.001)
+                && bgWidgetsWindow.isTargetMonitor
                 && GlobalStates.editModeMonitor === (bgWidgetsWindow.screen ? bgWidgetsWindow.screen.name : "")
+            visible: status === Loader.Ready && opacity > 0.001
             sourceComponent: LockSurface {
                 interactive: false
                 context: LockPreviewContext {}
@@ -562,6 +528,17 @@ PanelWindow {
 
         WidgetCanvas {
             id: widgetCanvas
+            // Cross-fade the two faces from the same scalar.  Hiding the
+            // desktop once the lock preview is settled avoids rendering a
+            // complete widget canvas underneath an opaque lock surface, while
+            // the threshold leaves a clean hand-off in both directions.
+            // Keep the desktop visible at full opacity until an asynchronous
+            // lock preview has a real frame.  Otherwise a slow first load can
+            // reach progress 1 with both faces hidden for a frame.
+            opacity: lockPreview.status === Loader.Ready
+                ? 1.0 - GlobalStates.editTabProgress : 1.0
+            visible: GlobalStates.editTabProgress < 0.999
+                || lockPreview.status !== Loader.Ready
             layer.enabled: false
             antialiasing: true
             smooth: true

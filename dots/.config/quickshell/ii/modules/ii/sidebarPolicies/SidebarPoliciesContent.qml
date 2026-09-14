@@ -369,16 +369,17 @@ Item {
             radius: Appearance.rounding.normal
             color: "transparent"
 
-            SwipeView {
+            StackLayout {
                 id: swipeView
                 anchors.fill: parent
-                spacing: 10
-                
-                onCountChanged: {
-                    if (count > 0 && Persistent.states.sidebar.policies.tab >= 0 && Persistent.states.sidebar.policies.tab < count) {
-                        currentIndex = Persistent.states.sidebar.policies.tab;
-                    }
-                }
+                currentIndex: (root.tabCount > 0 && Persistent.states.sidebar.policies.tab >= 0 && Persistent.states.sidebar.policies.tab < root.tabCount)
+                    ? Persistent.states.sidebar.policies.tab
+                    : 0
+
+                readonly property int count: root.tabCount
+                readonly property Item currentItem: (count > 0 && currentIndex >= 0 && tabRepeater)
+                    ? tabRepeater.itemAt(currentIndex)
+                    : null
                 
                 Connections {
                     target: Persistent.states.sidebar.policies
@@ -398,11 +399,11 @@ Item {
                     });
                     
                     if (currentIndex >= 0) {
-                        var visited = root.visitedTabs;
-                        if (!visited[currentIndex]) {
-                            visited[currentIndex] = true;
-                            root.visitedTabs = visited;
-                        }
+                        var visited = {};
+                        visited[currentIndex] = true;
+                        if (root._prevTabIndex >= 0 && root._prevTabIndex !== currentIndex)
+                            visited[root._prevTabIndex] = true;
+                        root.visitedTabs = visited;
                     }
 
                     if (swipeView.currentItem && swipeView.currentItem.item && typeof swipeView.currentItem.item.triggerContentEntrance === "function") {
@@ -414,9 +415,6 @@ Item {
                 }
 
                 Component.onCompleted: {
-                    if (contentItem) {
-                        contentItem.highlightMoveDuration = 0;
-                    }
                     if (count > 0 && Persistent.states.sidebar.policies.tab >= 0 && Persistent.states.sidebar.policies.tab < count) {
                         currentIndex = Persistent.states.sidebar.policies.tab;
                     }
@@ -428,13 +426,18 @@ Item {
                 clip: true
 
                 Repeater {
+                    id: tabRepeater
                     model: root.activeTabs
                     Loader {
                         id: tabDelegate
                         required property var modelData
                         required property int index
 
-                        active: (root.tabsWanted && (SwipeView.isCurrentItem || !!root.visitedTabs[index]))
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        readonly property bool isCurrent: swipeView.currentIndex === index
+                        active: (root.tabsWanted && (isCurrent || !!root.visitedTabs[index]))
                                 || (modelData.icon === "smartphone" && (GlobalStates.phoneMicRunning || GlobalStates.phoneCameraRunning))
                         sourceComponent: modelData.component
 
@@ -464,7 +467,6 @@ Item {
                             }
                         }
 
-                        readonly property bool isCurrent: swipeView.currentIndex === index
                         onIsCurrentChanged: {
                             if (isCurrent) {
                                 const diff = index - root._prevTabIndex;

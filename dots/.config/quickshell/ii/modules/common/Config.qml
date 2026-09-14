@@ -75,24 +75,49 @@ Singleton {
     function validateNestedValue(nestedKey, value): var {
         const keys = String(nestedKey ?? "").split(".").filter(part => part.length > 0);
         if (keys.length === 0)
-            return { ok: false, reason: "No key given.", value: undefined, kind: "unset" };
+            return {
+                ok: false,
+                reason: "No key given.",
+                value: undefined,
+                kind: "unset"
+            };
 
         let node = root.options;
         for (let i = 0; i < keys.length - 1; ++i) {
             if (node === undefined || node === null || typeof node !== "object")
-                return { ok: false, reason: `\`${keys.slice(0, i + 1).join(".")}\` is not a group of settings.`, value: undefined, kind: "unset" };
+                return {
+                    ok: false,
+                    reason: `\`${keys.slice(0, i + 1).join(".")}\` is not a group of settings.`,
+                    value: undefined,
+                    kind: "unset"
+                };
             node = node[keys[i]];
         }
         if (node === undefined || node === null || typeof node !== "object")
-            return { ok: false, reason: `\`${nestedKey}\` does not exist.`, value: undefined, kind: "unset" };
+            return {
+                ok: false,
+                reason: `\`${nestedKey}\` does not exist.`,
+                value: undefined,
+                kind: "unset"
+            };
 
         const leaf = keys[keys.length - 1];
         const current = node[leaf];
         const kind = root.valueKind(current);
         if (kind === "unset")
-            return { ok: false, reason: `\`${nestedKey}\` does not exist.`, value: undefined, kind: kind };
+            return {
+                ok: false,
+                reason: `\`${nestedKey}\` does not exist.`,
+                value: undefined,
+                kind: kind
+            };
         if (kind === "group")
-            return { ok: false, reason: `\`${nestedKey}\` is a group of settings, not a single value. Set the options inside it.`, value: undefined, kind: kind };
+            return {
+                ok: false,
+                reason: `\`${nestedKey}\` is a group of settings, not a single value. Set the options inside it.`,
+                value: undefined,
+                kind: kind
+            };
 
         const raw = typeof value === "string" ? value.trim() : value;
         let converted = raw;
@@ -103,16 +128,31 @@ Singleton {
             else if (raw === "true" || raw === "false")
                 converted = raw === "true";
             else
-                return { ok: false, reason: `\`${nestedKey}\` is a switch. It takes true or false.`, value: undefined, kind: kind };
+                return {
+                    ok: false,
+                    reason: `\`${nestedKey}\` is a switch. It takes true or false.`,
+                    value: undefined,
+                    kind: kind
+                };
         } else if (kind === "int" || kind === "real") {
             if (typeof raw === "number")
                 converted = raw;
             else if (typeof raw === "string" && /^-?(?:\d+|\d*\.\d+)$/.test(raw))
                 converted = Number(raw);
             else
-                return { ok: false, reason: `\`${nestedKey}\` is a number.`, value: undefined, kind: kind };
+                return {
+                    ok: false,
+                    reason: `\`${nestedKey}\` is a number.`,
+                    value: undefined,
+                    kind: kind
+                };
             if (!isFinite(converted))
-                return { ok: false, reason: `\`${nestedKey}\` is a number.`, value: undefined, kind: kind };
+                return {
+                    ok: false,
+                    reason: `\`${nestedKey}\` is a number.`,
+                    value: undefined,
+                    kind: kind
+                };
             // Whole against fractional is deliberately not enforced. The kind
             // comes from the value the option happens to hold, and a `real`
             // sitting at 1 is indistinguishable from an `int` — rejecting 1.5
@@ -129,15 +169,30 @@ Singleton {
                         throw new Error("not a list");
                     converted = parsed;
                 } catch (e) {
-                    return { ok: false, reason: `\`${nestedKey}\` is a list. Give it a JSON array.`, value: undefined, kind: kind };
+                    return {
+                        ok: false,
+                        reason: `\`${nestedKey}\` is a list. Give it a JSON array.`,
+                        value: undefined,
+                        kind: kind
+                    };
                 }
             } else
-                return { ok: false, reason: `\`${nestedKey}\` is a list.`, value: undefined, kind: kind };
+                return {
+                    ok: false,
+                    reason: `\`${nestedKey}\` is a list.`,
+                    value: undefined,
+                    kind: kind
+                };
         } else if (kind === "string") {
             // Deliberately no conversion: a string option keeps what it was
             // given, leading zeroes and all.
             if (typeof raw === "object")
-                return { ok: false, reason: `\`${nestedKey}\` is text.`, value: undefined, kind: kind };
+                return {
+                    ok: false,
+                    reason: `\`${nestedKey}\` is text.`,
+                    value: undefined,
+                    kind: kind
+                };
             converted = String(raw);
         }
 
@@ -150,7 +205,12 @@ Singleton {
                 kind: kind
             };
 
-        return { ok: true, reason: "", value: converted, kind: kind };
+        return {
+            ok: true,
+            reason: "",
+            value: converted,
+            kind: kind
+        };
     }
 
     /**
@@ -172,8 +232,7 @@ Singleton {
             if (paths.length > 4000)
                 return;
             for (const name in node) {
-                if (name.startsWith("object") || name.startsWith("parent") || name.startsWith("children")
-                    || name.startsWith("metaObject") || name.startsWith("destroyed") || name.startsWith("reloadableId"))
+                if (name.startsWith("object") || name.startsWith("parent") || name.startsWith("children") || name.startsWith("metaObject") || name.startsWith("destroyed") || name.startsWith("reloadableId"))
                     continue;
                 const value = node[name];
                 if (typeof value === "function")
@@ -194,21 +253,37 @@ Singleton {
     function summariseValue(value, maxLength = 120): var {
         const kind = root.valueKind(value);
         if (kind === "group")
-            return { kind: kind, value: "…" };
+            return {
+                kind: kind,
+                value: "…"
+            };
         if (kind === "list") {
             const list = Array.from(value ?? []);
             const text = JSON.stringify(list);
-            return text.length <= maxLength
-                ? { kind: kind, value: list }
-                : { kind: kind, value: `${list.length} entries`, truncated: true };
+            return text.length <= maxLength ? {
+                kind: kind,
+                value: list
+            } : {
+                kind: kind,
+                value: `${list.length} entries`,
+                truncated: true
+            };
         }
         if (kind === "string") {
             const text = String(value);
-            return text.length <= maxLength
-                ? { kind: kind, value: text }
-                : { kind: kind, value: `${text.slice(0, maxLength)}…`, truncated: true };
+            return text.length <= maxLength ? {
+                kind: kind,
+                value: text
+            } : {
+                kind: kind,
+                value: `${text.slice(0, maxLength)}…`,
+                truncated: true
+            };
         }
-        return { kind: kind, value: value };
+        return {
+            kind: kind,
+            value: value
+        };
     }
 
     /**
@@ -229,8 +304,7 @@ Singleton {
             const lower = path.toLowerCase();
             // A key path is camelCase, so the words in it need separating
             // before "automatic suspend" can match "battery.automaticSuspend".
-            const spaced = lower.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()
-                + " " + path.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/\./g, " ");
+            const spaced = lower.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase() + " " + path.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/\./g, " ");
             let score = 0;
             let matchedAll = true;
             for (let w = 0; w < words.length; w++) {
@@ -251,12 +325,19 @@ Singleton {
             // A short path that matched is more likely the option itself than
             // a long one that merely contains the word.
             score -= path.length;
-            scored.push({ path: path, score: score });
+            scored.push({
+                path: path,
+                score: score
+            });
         }
         scored.sort((a, b) => b.score - a.score);
         return scored.slice(0, Math.max(1, limit)).map(entry => {
             const summary = root.summariseValue(root.getNestedValue(root.options, entry.path.split(".")));
-            return { key: entry.path, type: summary.kind, value: summary.value };
+            return {
+                key: entry.path,
+                type: summary.kind,
+                value: summary.value
+            };
         });
     }
 
@@ -268,15 +349,17 @@ Singleton {
             return null;
         const entries = [];
         for (const name in node) {
-            if (name.startsWith("object") || name.startsWith("parent") || name.startsWith("children")
-                || name.startsWith("metaObject") || name.startsWith("destroyed") || name.startsWith("reloadableId"))
+            if (name.startsWith("object") || name.startsWith("parent") || name.startsWith("children") || name.startsWith("metaObject") || name.startsWith("destroyed") || name.startsWith("reloadableId"))
                 continue;
             const value = node[name];
             if (typeof value === "function")
                 continue;
             const path = keys.length > 0 ? `${keys.join(".")}.${name}` : name;
             const summary = root.summariseValue(value, 60);
-            const entry = { key: path, type: summary.kind };
+            const entry = {
+                key: path,
+                type: summary.kind
+            };
             if (summary.kind !== "group")
                 entry.value = summary.value;
             entries.push(entry);
@@ -516,20 +599,26 @@ Singleton {
         const next = hidden ? current.concat([id]) : current.filter(entry => entry !== id);
         root.options.lock.islands.hidden = next;
         GlobalStates.editHistoryPush({
-            "undo": () => { root.options.lock.islands.hidden = current; },
-            "redo": () => { root.options.lock.islands.hidden = next; }
+            "undo": () => {
+                root.options.lock.islands.hidden = current;
+            },
+            "redo": () => {
+                root.options.lock.islands.hidden = next;
+            }
         });
     }
 
     function setLockIslandOrder(island, list) {
         const islands = root.options.lock.islands;
-        const before = EditModeLogic.listCopy(island === "main" ? islands.main
-            : island === "left" ? islands.left : islands.right);
+        const before = EditModeLogic.listCopy(island === "main" ? islands.main : island === "left" ? islands.left : islands.right);
         const after = EditModeLogic.listCopy(list);
         const write = l => {
-            if (island === "main") islands.main = l;
-            else if (island === "left") islands.left = l;
-            else islands.right = l;
+            if (island === "main")
+                islands.main = l;
+            else if (island === "left")
+                islands.left = l;
+            else
+                islands.right = l;
         };
         write(after);
         GlobalStates.editHistoryPush({
@@ -543,9 +632,7 @@ Singleton {
             return;
         if (JSON.stringify(before) === JSON.stringify(after))
             return;
-        const restore = snapshot => snapshot === null
-            ? (() => root._removeWidgetEntry(instanceId))
-            : (() => root._replaceWidgetEntry(instanceId, snapshot, index));
+        const restore = snapshot => snapshot === null ? (() => root._removeWidgetEntry(instanceId)) : (() => root._replaceWidgetEntry(instanceId, snapshot, index));
         GlobalStates.editHistoryPush({
             "undo": restore(before),
             "redo": restore(after)
@@ -823,7 +910,7 @@ Singleton {
     //
     // Bump `currentConfigVersion` and add a matching block to `migrateRaw()`
     // whenever an existing key changes type or meaning.
-    readonly property int currentConfigVersion: 20
+    readonly property int currentConfigVersion: 21
     // Defaults have to be captured before the file lands, because deserializing
     // is what destroys them. FileView loads asynchronously, so at component
     // completion the adapter still holds nothing but the QML defaults.
@@ -926,11 +1013,7 @@ Singleton {
         // independent rendering switches. Older presets predate the new
         // switch, so default them to the safe, low-overhead path. Users can
         // still opt back into scroll effects after the migration.
-        if (from < 5 && raw.appearance !== undefined
-                && raw.appearance !== null
-                && typeof raw.appearance === "object"
-                && !Array.isArray(raw.appearance)
-                && raw.appearance.settingsPerformanceMode === undefined) {
+        if (from < 5 && raw.appearance !== undefined && raw.appearance !== null && typeof raw.appearance === "object" && !Array.isArray(raw.appearance) && raw.appearance.settingsPerformanceMode === undefined) {
             raw.appearance.settingsPerformanceMode = true;
             console.log(`[Config] Migrated Settings performance mode to ${raw.appearance.settingsPerformanceMode}`);
         }
@@ -941,11 +1024,12 @@ Singleton {
         // duplicate handling, or allowed sizes.
         // The v7 branch of this PR used the same version number for the AI
         // schema, so a missing layoutVersion remains a reliable migration cue.
-        if (raw.sidebar?.quickToggles?.android !== undefined
-                && (from < 6 || raw.sidebar.quickToggles.android.layoutVersion !== 2)) {
+        if (raw.sidebar?.quickToggles?.android !== undefined && (from < 6 || raw.sidebar.quickToggles.android.layoutVersion !== 2)) {
             const android = raw.sidebar.quickToggles.android;
             android.pages = QuickToggleCatalog.normalizePages(android.pages, android.columns, {
-                warn: function(message) { console.warn(message); }
+                warn: function (message) {
+                    console.warn(message);
+                }
             });
             android.layoutVersion = 2;
             console.log("[Config] Migrated sidebar.quickToggles.android to canonical layout records");
@@ -954,17 +1038,19 @@ Singleton {
         // Originally v6 -> v7: the bar gained the Modes & Routines indicator.
         // It hides itself while no mode is active, so appending it to an
         // existing layout changes nothing visible until a mode starts.
-        if (from < 8 && raw.bar?.layouts !== undefined && raw.bar.layouts !== null
-                && typeof raw.bar.layouts === "object") {
+        if (from < 8 && raw.bar?.layouts !== undefined && raw.bar.layouts !== null && typeof raw.bar.layouts === "object") {
             const layouts = raw.bar.layouts;
             const sections = ["left", "center", "right"];
-            const present = sections.some(k => Array.isArray(layouts[k])
-                && layouts[k].some(e => e && e.id === "mode_indicator"));
+            const present = sections.some(k => Array.isArray(layouts[k]) && layouts[k].some(e => e && e.id === "mode_indicator"));
             if (!present) {
                 if (!Array.isArray(layouts.left))
                     layouts.left = [];
                 const after = layouts.left.findIndex(e => e && e.id === "record_indicator");
-                const entry = { "centered": false, "id": "mode_indicator", "visible": false };
+                const entry = {
+                    "centered": false,
+                    "id": "mode_indicator",
+                    "visible": false
+                };
                 layouts.left.splice(after === -1 ? layouts.left.length : after + 1, 0, entry);
                 console.log("[Config] Migrated bar layout: added mode_indicator");
             }
@@ -1033,17 +1119,19 @@ Singleton {
         // one it takes no space until dictation is actually running, so adding
         // it to an existing layout is invisible to anyone who never turns
         // dictation on.
-        if (from < 9 && raw.bar?.layouts !== undefined && raw.bar.layouts !== null
-                && typeof raw.bar.layouts === "object") {
+        if (from < 9 && raw.bar?.layouts !== undefined && raw.bar.layouts !== null && typeof raw.bar.layouts === "object") {
             const dictationLayouts = raw.bar.layouts;
             const dictationSections = ["left", "center", "right"];
-            const dictationPresent = dictationSections.some(k => Array.isArray(dictationLayouts[k])
-                && dictationLayouts[k].some(e => e && e.id === "dictation_indicator"));
+            const dictationPresent = dictationSections.some(k => Array.isArray(dictationLayouts[k]) && dictationLayouts[k].some(e => e && e.id === "dictation_indicator"));
             if (!dictationPresent) {
                 if (!Array.isArray(dictationLayouts.left))
                     dictationLayouts.left = [];
                 const afterRecord = dictationLayouts.left.findIndex(e => e && e.id === "record_indicator");
-                const entry = { "centered": false, "id": "dictation_indicator", "visible": true };
+                const entry = {
+                    "centered": false,
+                    "id": "dictation_indicator",
+                    "visible": true
+                };
                 dictationLayouts.left.splice(afterRecord === -1 ? dictationLayouts.left.length : afterRecord + 1, 0, entry);
                 console.log("[Config] Migrated bar layout: added dictation_indicator");
             }
@@ -1053,8 +1141,7 @@ Singleton {
         // synthesises one keystroke per character, which several applications
         // drop under load — the words arrive a letter short. Only the old
         // default is moved; anyone who picked "clipboard" keeps it.
-        if (from < 10 && raw.dictation !== undefined && raw.dictation !== null
-                && typeof raw.dictation === "object" && raw.dictation.outputMode === "type") {
+        if (from < 10 && raw.dictation !== undefined && raw.dictation !== null && typeof raw.dictation === "object" && raw.dictation.outputMode === "type") {
             raw.dictation.outputMode = "paste";
             console.log("[Config] Migrated dictation output mode: type -> paste");
         }
@@ -1064,8 +1151,7 @@ Singleton {
         // recorder now derives it from the picture size, the frame rate and a
         // three-step quality choice. An existing bitrate is read as the intent
         // behind it and mapped onto that choice.
-        if (from < 11 && raw.screenRecord !== undefined && raw.screenRecord !== null
-                && typeof raw.screenRecord === "object" && typeof raw.screenRecord.bitrate === "number") {
+        if (from < 11 && raw.screenRecord !== undefined && raw.screenRecord !== null && typeof raw.screenRecord === "object" && typeof raw.screenRecord.bitrate === "number") {
             const oldBitrate = raw.screenRecord.bitrate;
             raw.screenRecord.quality = oldBitrate <= 6 ? "low" : (oldBitrate >= 16 ? "high" : "balanced");
             delete raw.screenRecord.bitrate;
@@ -1079,37 +1165,117 @@ Singleton {
             if (raw.search === undefined || raw.search === null || typeof raw.search !== "object")
                 raw.search = {};
             if (raw.search.favorites === undefined)
-                raw.search.favorites = { enable: true };
+                raw.search.favorites = {
+                    enable: true
+                };
             if (raw.search.fallbacks === undefined)
-                raw.search.fallbacks = { enable: true, actions: ["ai", "web", "tasks", "calendar"] };
+                raw.search.fallbacks = {
+                    enable: true,
+                    actions: ["ai", "web", "tasks", "calendar"]
+                };
             if (raw.search.history === undefined)
-                raw.search.history = { enable: true, maxItems: 50 };
+                raw.search.history = {
+                    enable: true,
+                    maxItems: 50
+                };
             if (raw.search.keybindings === undefined)
                 raw.search.keybindings = [
-                    { actionId: "actions", shortcut: "Ctrl+K" },
-                    { actionId: "favorite", shortcut: "Ctrl+P" },
-                    { actionId: "historyPrevious", shortcut: "Up" },
-                    { actionId: "historyNext", shortcut: "Down" },
-                    { actionId: "secondary", shortcut: "Ctrl+Enter" },
-                    { actionId: "copy", shortcut: "Ctrl+C" },
-                    { actionId: "save", shortcut: "Ctrl+S" },
-                    { actionId: "edit", shortcut: "Ctrl+E" },
-                    { actionId: "ocr", shortcut: "Ctrl+O" },
-                    { actionId: "create", shortcut: "Ctrl+N" },
-                    { actionId: "copyDispatch", shortcut: "Ctrl+Shift+K" },
-                    { actionId: "delete", shortcut: "Shift+Delete" },
-                    { actionId: "section", shortcut: "Tab" },
-                    { actionId: "select", shortcut: "Ctrl+Space" },
-                    { actionId: "cut", shortcut: "Ctrl+X" },
-                    { actionId: "paste", shortcut: "Ctrl+V" },
-                    { actionId: "createFolder", shortcut: "Ctrl+Shift+N" },
-                    { actionId: "duplicate", shortcut: "Ctrl+D" },
-                    { actionId: "toggleHidden", shortcut: "Ctrl+H" },
-                    { actionId: "refresh", shortcut: "Ctrl+R" },
-                    { actionId: "stageCopy", shortcut: "Ctrl+Shift+C" },
-                    { actionId: "sortFiles", shortcut: "Ctrl+Shift+S" },
-                    { actionId: "goHome", shortcut: "Ctrl+Home" },
-                    { actionId: "forward", shortcut: "Alt+Right" }
+                    {
+                        actionId: "actions",
+                        shortcut: "Ctrl+K"
+                    },
+                    {
+                        actionId: "favorite",
+                        shortcut: "Ctrl+P"
+                    },
+                    {
+                        actionId: "historyPrevious",
+                        shortcut: "Up"
+                    },
+                    {
+                        actionId: "historyNext",
+                        shortcut: "Down"
+                    },
+                    {
+                        actionId: "secondary",
+                        shortcut: "Ctrl+Enter"
+                    },
+                    {
+                        actionId: "copy",
+                        shortcut: "Ctrl+C"
+                    },
+                    {
+                        actionId: "save",
+                        shortcut: "Ctrl+S"
+                    },
+                    {
+                        actionId: "edit",
+                        shortcut: "Ctrl+E"
+                    },
+                    {
+                        actionId: "ocr",
+                        shortcut: "Ctrl+O"
+                    },
+                    {
+                        actionId: "create",
+                        shortcut: "Ctrl+N"
+                    },
+                    {
+                        actionId: "copyDispatch",
+                        shortcut: "Ctrl+Shift+K"
+                    },
+                    {
+                        actionId: "delete",
+                        shortcut: "Shift+Delete"
+                    },
+                    {
+                        actionId: "section",
+                        shortcut: "Tab"
+                    },
+                    {
+                        actionId: "select",
+                        shortcut: "Ctrl+Space"
+                    },
+                    {
+                        actionId: "cut",
+                        shortcut: "Ctrl+X"
+                    },
+                    {
+                        actionId: "paste",
+                        shortcut: "Ctrl+V"
+                    },
+                    {
+                        actionId: "createFolder",
+                        shortcut: "Ctrl+Shift+N"
+                    },
+                    {
+                        actionId: "duplicate",
+                        shortcut: "Ctrl+D"
+                    },
+                    {
+                        actionId: "toggleHidden",
+                        shortcut: "Ctrl+H"
+                    },
+                    {
+                        actionId: "refresh",
+                        shortcut: "Ctrl+R"
+                    },
+                    {
+                        actionId: "stageCopy",
+                        shortcut: "Ctrl+Shift+C"
+                    },
+                    {
+                        actionId: "sortFiles",
+                        shortcut: "Ctrl+Shift+S"
+                    },
+                    {
+                        actionId: "goHome",
+                        shortcut: "Ctrl+Home"
+                    },
+                    {
+                        actionId: "forward",
+                        shortcut: "Alt+Right"
+                    }
                 ];
             console.log("[Config] Added Search v2 content defaults");
         }
@@ -1119,8 +1285,7 @@ Singleton {
         // orders receive the new section exactly once; after this migration the
         // stored v11 order is authoritative, so removing Sites stays removed.
         if (from < 11) {
-            if (raw.search === undefined || raw.search === null
-                    || typeof raw.search !== "object" || Array.isArray(raw.search))
+            if (raw.search === undefined || raw.search === null || typeof raw.search !== "object" || Array.isArray(raw.search))
                 raw.search = {};
             if (raw.search.browserSites === undefined) {
                 raw.search.browserSites = {
@@ -1140,9 +1305,10 @@ Singleton {
                 if (!hasSites) {
                     const appsIndex = sectionOrder.findIndex(entry => String(entry?.id ?? entry) === "apps");
                     const settingsIndex = sectionOrder.findIndex(entry => String(entry?.id ?? entry) === "settings");
-                    const insertAt = appsIndex >= 0 ? appsIndex + 1
-                        : (settingsIndex >= 0 ? settingsIndex : sectionOrder.length);
-                    sectionOrder.splice(insertAt, 0, { "id": "sites" });
+                    const insertAt = appsIndex >= 0 ? appsIndex + 1 : (settingsIndex >= 0 ? settingsIndex : sectionOrder.length);
+                    sectionOrder.splice(insertAt, 0, {
+                        "id": "sites"
+                    });
                 }
             }
             console.log("[Config] Added Browser Sites search provider");
@@ -1153,14 +1319,15 @@ Singleton {
         // insertion every upgraded user would keep filtering aliases out. Put
         // exact alias intent before every broader fuzzy result class.
         if (from < 12) {
-            if (raw.search === undefined || raw.search === null
-                    || typeof raw.search !== "object" || Array.isArray(raw.search))
+            if (raw.search === undefined || raw.search === null || typeof raw.search !== "object" || Array.isArray(raw.search))
                 raw.search = {};
             const sectionOrder = raw.search.sectionOrder;
             if (Array.isArray(sectionOrder) && sectionOrder.length > 0) {
                 const hasAliases = sectionOrder.some(entry => String(entry?.id ?? entry) === "aliases");
                 if (!hasAliases)
-                    sectionOrder.unshift({ "id": "aliases" });
+                    sectionOrder.unshift({
+                        "id": "aliases"
+                    });
             }
             console.log("[Config] Added Aliases search result group");
         }
@@ -1170,8 +1337,7 @@ Singleton {
         // stays unchanged. If Content had been removed, both providers remain
         // disabled and are merely offered by the Settings add selector.
         if (from < 13) {
-            if (raw.search === undefined || raw.search === null
-                    || typeof raw.search !== "object" || Array.isArray(raw.search))
+            if (raw.search === undefined || raw.search === null || typeof raw.search !== "object" || Array.isArray(raw.search))
                 raw.search = {};
             const sectionOrder = raw.search.sectionOrder;
             if (Array.isArray(sectionOrder) && sectionOrder.length > 0) {
@@ -1180,7 +1346,11 @@ Singleton {
                     const hasQuicklinks = sectionOrder.some(entry => String(entry?.id ?? entry) === "quicklinks");
                     const hasTextSnippets = sectionOrder.some(entry => String(entry?.id ?? entry) === "textSnippets");
                     if (!hasQuicklinks && !hasTextSnippets)
-                        sectionOrder.splice(contentIndex, 1, { "id": "quicklinks" }, { "id": "textSnippets" });
+                        sectionOrder.splice(contentIndex, 1, {
+                            "id": "quicklinks"
+                        }, {
+                            "id": "textSnippets"
+                        });
                     else
                         sectionOrder.splice(contentIndex, 1);
                 }
@@ -1193,14 +1363,15 @@ Singleton {
         // it — but it shares the same reorder/on-off list as every other
         // result class, so an upgraded order needs the id too.
         if (from < 14) {
-            if (raw.search === undefined || raw.search === null
-                    || typeof raw.search !== "object" || Array.isArray(raw.search))
+            if (raw.search === undefined || raw.search === null || typeof raw.search !== "object" || Array.isArray(raw.search))
                 raw.search = {};
             const sectionOrder = raw.search.sectionOrder;
             if (Array.isArray(sectionOrder) && sectionOrder.length > 0) {
                 const hasSuggested = sectionOrder.some(entry => String(entry?.id ?? entry) === "suggested");
                 if (!hasSuggested)
-                    sectionOrder.unshift({ "id": "suggested" });
+                    sectionOrder.unshift({
+                        "id": "suggested"
+                    });
             }
             console.log("[Config] Added idle Suggestions search result group");
         }
@@ -1209,11 +1380,9 @@ Singleton {
         // userProfile one. Existing configs kept a single shape for both, so
         // seed the new key from it to leave the sidebar looking untouched.
         if (from < 15 && typeof raw.userProfile?.avatarShape === "string") {
-            if (raw.sidebar === undefined || raw.sidebar === null
-                    || typeof raw.sidebar !== "object" || Array.isArray(raw.sidebar))
+            if (raw.sidebar === undefined || raw.sidebar === null || typeof raw.sidebar !== "object" || Array.isArray(raw.sidebar))
                 raw.sidebar = {};
-            if (raw.sidebar.dashboardHeader === undefined || raw.sidebar.dashboardHeader === null
-                    || typeof raw.sidebar.dashboardHeader !== "object" || Array.isArray(raw.sidebar.dashboardHeader))
+            if (raw.sidebar.dashboardHeader === undefined || raw.sidebar.dashboardHeader === null || typeof raw.sidebar.dashboardHeader !== "object" || Array.isArray(raw.sidebar.dashboardHeader))
                 raw.sidebar.dashboardHeader = {};
             if (typeof raw.sidebar.dashboardHeader.avatarShape !== "string") {
                 raw.sidebar.dashboardHeader.avatarShape = raw.userProfile.avatarShape;
@@ -1226,15 +1395,16 @@ Singleton {
         // a section missing from the order is a section that never renders — so
         // without this the row silently disappeared the moment it was reclassed.
         if (from < 16) {
-            if (raw.search === undefined || raw.search === null
-                    || typeof raw.search !== "object" || Array.isArray(raw.search))
+            if (raw.search === undefined || raw.search === null || typeof raw.search !== "object" || Array.isArray(raw.search))
                 raw.search = {};
             const sectionOrder = raw.search.sectionOrder;
             if (Array.isArray(sectionOrder) && sectionOrder.length > 0) {
                 const hasMedia = sectionOrder.some(entry => String(entry?.id ?? entry) === "media");
                 if (!hasMedia) {
                     const aliasesIndex = sectionOrder.findIndex(entry => String(entry?.id ?? entry) === "aliases");
-                    sectionOrder.splice(aliasesIndex >= 0 ? aliasesIndex + 1 : 0, 0, { "id": "media" });
+                    sectionOrder.splice(aliasesIndex >= 0 ? aliasesIndex + 1 : 0, 0, {
+                        "id": "media"
+                    });
                 }
             }
             console.log("[Config] Added Now playing search result group");
@@ -1264,8 +1434,7 @@ Singleton {
 
         // v18 -> v19: cache follows the last cheatsheet tab, not only Keybinds.
         // Preserve an explicit opt-out and prefer an already configured new key.
-        if (from < 19 && raw.cheatsheet && typeof raw.cheatsheet === "object"
-                && !Array.isArray(raw.cheatsheet)) {
+        if (from < 19 && raw.cheatsheet && typeof raw.cheatsheet === "object" && !Array.isArray(raw.cheatsheet)) {
             const cheatsheet = raw.cheatsheet;
             if (cheatsheet.keepLastTabLoaded === undefined && typeof cheatsheet.keepKeybindsLoaded === "boolean")
                 cheatsheet.keepLastTabLoaded = cheatsheet.keepKeybindsLoaded;
@@ -1279,6 +1448,12 @@ Singleton {
             delete raw.update.scriptPath;
             delete raw.update.scriptFlags;
         }
+
+        // v20 -> v21: inline file results became the default. Every config
+        // written before this carries the old `false` default explicitly, so
+        // only a new default would never reach an existing install.
+        if (from < 21 && raw.search?.fileSearch && typeof raw.search.fileSearch === "object" && !Array.isArray(raw.search.fileSearch))
+            raw.search.fileSearch.inlineResults = true;
 
         raw.configVersion = root.currentConfigVersion;
         console.log(`[Config] Migrated config schema ${from} -> ${root.currentConfigVersion}`);
@@ -1393,7 +1568,6 @@ Singleton {
             "phone.webcam.rotateDegrees": [0, 90, 180, 270],
             "phone.webcam.connection": ["wifi", "usb"],
             "appearance.fakeScreenRounding": [0, 1, 2, 3, 4],
-            "appearance.colorEngine": ["vynx", "fork"],
             "background.zoomOutStyle": [0, 1, 2],
             "background.overviewBackgroundStyle": ["", "gnome", "soft-focus", "camera-push", "depth", "card-lift", "desaturate", "directional", "material-shape"],
             "background.mediaMode.visualizerMode": [0, 1, 2, 3],
@@ -1901,6 +2075,15 @@ Singleton {
                     /// fullscreen and close targets sized for a finger.
                     property bool touchControls: true
                     property int touchControlsHeight: 40
+                    /// Between two tiled windows, a handle that resizes them and opens quick
+                    /// actions, like the divider in Android's split screen. Hyprland keeps the
+                    /// gutter at least splitHandleWidth + 2 × splitHandleSpacing wide, so the
+                    /// pill never touches a window.
+                    property bool splitHandles: true
+                    /// The pill's width, px.
+                    property int splitHandleWidth: 12
+                    /// Air between the pill and the windows on either side of it, px.
+                    property int splitHandleSpacing: 4
                 }
 
                 /**
@@ -1941,10 +2124,7 @@ Singleton {
                         // is the wide bar at the top of the sheet rather than one square
                         // among eight. A pen comes out mid-thought and the control for it
                         // has to be the one that cannot be missed.
-                        "liveDraw",
-                        "osk", "toggleFloating", "toggleFullscreen", "regionScreenshot",
-                        "sidebarRight", "recents", "appDrawer"
-                    ]
+                        "liveDraw", "osk", "toggleFloating", "toggleFullscreen", "regionScreenshot", "sidebarRight", "recents", "appDrawer"]
                 }
 
                 /**
@@ -1998,10 +2178,7 @@ Singleton {
                     /// lags further behind the tip; 0 draws the raw samples, tremble and
                     /// all.
                     property int smoothing: 55
-                    property list<string> palette: [
-                        "#ffffff", "#111111", "#e53935", "#fb8c00",
-                        "#fdd835", "#43a047", "#1e88e5", "#8e24aa"
-                    ]
+                    property list<string> palette: ["#ffffff", "#111111", "#e53935", "#fb8c00", "#fdd835", "#43a047", "#1e88e5", "#8e24aa"]
                     /**
                      * Whether the ink slides with the workspace it belongs to.
                      *
@@ -2069,9 +2246,18 @@ Singleton {
                     property int edgeDragHeight: 8
                     property bool showSortButton: true
                     property bool showCategoryFilter: true
+                    /// Shows a GNOME-style workspace overview strip with live screencopies
+                    /// between the search bar and the app grid.
+                    property bool showWorkspacesOverview: false
                     /// Long-press opens an Android-style menu on the tile. Off restores the
                     /// old behaviour, where a long-press dropped the app on the home screen.
                     property bool longPressMenu: true
+                    /// Hold an app and drag it out: the drawer steps aside and the app opens
+                    /// where it is dropped, with a preview of the layout it will make.
+                    property bool dragToLaunch: true
+                    /// How long the finger rests at a side edge during that drag before the
+                    /// neighbouring workspace comes in, in milliseconds.
+                    property int edgeSwitchDelay: 600
                     /// A predicted row above the grid, from the same launch history the
                     /// "Most used" sort reads. Hidden automatically when that sort is on.
                     property bool showSuggestions: true
@@ -2080,6 +2266,12 @@ Singleton {
                     property bool showToolShelf: true
                     property bool showClipboardResults: true
                     property bool showFileResults: true
+                    /// File matches come from the whole filesystem, not only the Search
+                    /// directory: on the tablet the drawer is the only launcher there is.
+                    property bool searchWholeSystem: true
+                    /// Quick toggles (Wi-Fi, Bluetooth, dark mode…) matching the query, as
+                    /// switches beside the results.
+                    property bool showQuickToggleResults: true
                     property int sideResultLimit: 6
                     /// 0 derives the tile from the screen, which is what a tablet wants.
                     property int tileWidth: 0
@@ -2483,22 +2675,23 @@ Singleton {
                 }
                 property string borderColorType: "primary" // Options: primary, secondary, tertiary, primaryContainer, surface
                 property bool borderless: true
-                property string colorEngine: "vynx" // "vynx" | "fork" — color generation engine
                 property string iconTheme: "Papirus"
                 property JsonObject palette: JsonObject {
                     property string type: "scheme-intense" // Allowed: auto, scheme-content, scheme-expressive, scheme-fidelity, scheme-fruit-salad, scheme-intense, scheme-monochrome, scheme-neutral, scheme-rainbow, scheme-tonal-spot, scheme-vibrant
                     property string accentColor: ""
                 }
                 property list<string> customColorSchemes: []
-                property real animationMultiplier: 0.9500000000000001 // 0.25 = fast, 1.0 = default, 2.0 = slow
+                property real animationMultiplier: 0.8000000000000001 // 0.25 = fast, 1.0 = default, 2.0 = slow
                 property bool colorfulScrollbar: false
                 property bool scrollAnimations: false
                 property bool scrollFadeMask: false
                 property bool settingsPerformanceMode: true
                 property JsonObject appLaunchAnimation: JsonObject {
                     property bool enable: true
-                    property int startPercent: 20 // 5 - 50%
-                    property real speed: 3.2
+                    property string style: "scale" // Allowed: scale, slide
+                    property string slideDirection: "auto" // Allowed: auto (nearest edge), bottom, top, left, right
+                    property int startPercent: 20 // 5 - 90%, unused by slide
+                    property real speed: 4.0 // Duration in tenths of a second
                     property string curve: "iiAppOpen"
                 }
                 property JsonObject openrgb: JsonObject {
@@ -2636,6 +2829,10 @@ Singleton {
             property JsonObject background: JsonObject {
                 property bool enable: true // if someone wants to use an external wallpaper manager, note that its not fully tested but it should just disable background.qml from being loaded
                 property bool blurGradientExperiment: false
+                property JsonObject referenceResolution: JsonObject {
+                    property int width: 1920
+                    property int height: 1080
+                }
                 property JsonObject widgets: JsonObject {
                     // Standard snap step for the desktop wallpaper canvas is 10px.
                     property int gridStep: 10
@@ -3477,6 +3674,7 @@ Singleton {
                     property int intensity: 4
                 }
                 property JsonObject mediaMode: JsonObject {
+                    property bool immersive: false
                     property bool togglePerMonitor: true
                     property string backgroundShape: "Square"
                     property bool enableBackgroundAnimation: true // It **may** cause nausea for someone
@@ -3515,6 +3713,7 @@ Singleton {
                 property bool borderless: false
                 property bool expressiveGroupColor: false
                 property JsonObject clock: JsonObject {
+                    property string colorMode: "primary"
                     property bool showSeconds: false
                     property bool secondaryOpposite: false
                     property bool showPrimary: true
@@ -3547,6 +3746,7 @@ Singleton {
                 }
 
                 property JsonObject activeWindow: JsonObject {
+                    property string colorMode: "primary"
                     property bool fixedSize: false
                     property int customSize: 225
                     property bool showOnAllMonitors: false
@@ -3656,6 +3856,7 @@ Singleton {
                 property bool enableBrightnessScroll: true
 
                 property JsonObject mediaPlayer: JsonObject {
+                    property string colorMode: "primary"
                     property string popupStyle: "android" // "default" | "expressive" | "android"
                     property bool expressivePopup: false
                     property bool useFixedSize: false
@@ -3688,6 +3889,7 @@ Singleton {
                 }
 
                 property JsonObject aiPlanUsage: JsonObject {
+                    property string colorMode: "primary"
                     property bool enabled: true
                     property bool autoRefresh: true
                     property int refreshInterval: 300000
@@ -3704,6 +3906,7 @@ Singleton {
                 }
 
                 property JsonObject portWatcher: JsonObject {
+                    property string colorMode: "primary"
                     property bool enabled: true
                     property bool autoRefresh: true
                     property int refreshInterval: 5000
@@ -3767,6 +3970,7 @@ Singleton {
                 }
 
                 property JsonObject sports: JsonObject {
+                    property string colorMode: "primary"
                     property bool enable: true
                     property bool showBRA: true
                     property bool showBUND: false
@@ -3781,24 +3985,24 @@ Singleton {
                     property bool showWC: true
                     property bool showWWC: false
                     property list<var> monitoredLeagues: [
-                            {
-                                "enabled": true,
-                                "league": "bra.1",
-                                "name": "Brasileir\u00e3o",
-                                "sport": "soccer"
-                            },
-                            {
-                                "enabled": true,
-                                "league": "eng.1",
-                                "name": "Premier League",
-                                "sport": "soccer"
-                            },
-                            {
-                                "enabled": true,
-                                "league": "uefa.champions",
-                                "name": "Champions League",
-                                "sport": "soccer"
-                            }
+                        {
+                            "enabled": true,
+                            "league": "bra.1",
+                            "name": "Brasileir\u00e3o",
+                            "sport": "soccer"
+                        },
+                        {
+                            "enabled": true,
+                            "league": "eng.1",
+                            "name": "Premier League",
+                            "sport": "soccer"
+                        },
+                        {
+                            "enabled": true,
+                            "league": "uefa.champions",
+                            "name": "Champions League",
+                            "sport": "soccer"
+                        }
                     ]
                     property string teamFilter: ""
                     property int updateInterval: 60
@@ -3813,11 +4017,13 @@ Singleton {
                 property string singleMonitorName: ""
 
                 property JsonObject timers: JsonObject {
+                    property string colorMode: "primary"
                     property bool showPomodoro: true
                     property bool showStopwatch: true
                     property bool showCountdowns: true
                 }
                 property JsonObject utilButtons: JsonObject {
+                    property string colorMode: "primary"
                     property bool showScreenSnip: false
                     property bool showColorPicker: true
                     property bool showMicToggle: false
@@ -3829,6 +4035,7 @@ Singleton {
                     property bool showWallpaperToggle: true
                 }
                 property JsonObject workspaces: JsonObject {
+                    property string colorMode: "primary"
                     property bool monochromeIcons: false
                     property int shown: 5
                     property bool showAppIcons: false
@@ -3882,6 +4089,7 @@ Singleton {
                     }
                 }
                 property JsonObject dashboardButton: JsonObject {
+                    property string colorMode: "primary"
                     // Orbs style: a solid disc per indicator, or a ring with the
                     // bar showing through it.
                     property string orbVariant: "filled" // filled | outline
@@ -3907,55 +4115,60 @@ Singleton {
                     // Only storing id and layout-specific flags (visible, centered)
                     // Component display info (icon, title) comes from BarComponentRegistry
                     property list<var> left: [
-                            {
-                                "centered": false,
-                                "id": "policies_panel_button",
-                                "visible": true
-                            },
-                            {
-                                "centered": false,
-                                "id": "workspaces",
-                                "visible": true
-                            },
-                            {
-                                "centered": false,
-                                "id": "record_indicator",
-                                "visible": false
-                            },
-                            {
-                                "centered": false,
-                                "id": "mode_indicator",
-                                "visible": false
-                            }
+                        {
+                            "centered": false,
+                            "id": "policies_panel_button",
+                            "visible": true
+                        },
+                        {
+                            "centered": false,
+                            "id": "workspaces",
+                            "visible": true
+                        },
+                        {
+                            "centered": false,
+                            "id": "search",
+                            "visible": false
+                        },
+                        {
+                            "centered": false,
+                            "id": "record_indicator",
+                            "visible": false
+                        },
+                        {
+                            "centered": false,
+                            "id": "mode_indicator",
+                            "visible": false
+                        }
                     ]
                     property list<var> center: [
-                            {
-                                "centered": false,
-                                "id": "clock",
-                                "visible": true
-                            },
-                            {
-                                "centered": false,
-                                "id": "weather",
-                                "visible": true
-                            }
+                        {
+                            "centered": false,
+                            "id": "clock",
+                            "visible": true
+                        },
+                        {
+                            "centered": false,
+                            "id": "weather",
+                            "visible": true
+                        }
                     ]
                     property list<var> right: [
-                            {
-                                "centered": false,
-                                "id": "system_tray",
-                                "visible": true
-                            },
-                            {
-                                "centered": false,
-                                "id": "dashboard_panel_button",
-                                "visible": true
-                            },
-                            {
-                                "centered": false,
-                                "id": "power",
-                                "visible": true
-                            }
+                        {
+                            "centered": false,
+                            "id": "system_tray",
+                            "visible": true
+                        },
+                        {
+                            "centered": false,
+                            "id": "dashboard_panel_button",
+                            "visible": true
+                        },
+                        {
+                            "centered": false,
+                            "id": "power",
+                            "visible": true
+                        }
                     ]
                 }
                 property JsonObject tooltips: JsonObject {
@@ -3970,6 +4183,7 @@ Singleton {
                     property bool enableKeyboardLayoutTransitionPopup: true
                 }
                 property JsonObject keyboardLayout: JsonObject {
+                    property string colorMode: "primary"
                     property bool secondaryOpposite: false
                     property bool showSecondary: true
                     property bool showPrimary: true
@@ -3977,6 +4191,7 @@ Singleton {
                     property bool uppercaseLayout: false
                 }
                 property JsonObject battery: JsonObject {
+                    property string colorMode: "primary"
                     property bool secondaryOpposite: true
                     property bool showPrimary: true
                     property bool showSecondary: true
@@ -3984,6 +4199,18 @@ Singleton {
                     property bool showPercentageInsideBattery: false
                     property string showPercentage: "off"
                     property bool colorByPowerProfile: true
+                }
+                property JsonObject systray: JsonObject {
+                    property string colorMode: "primary"
+                }
+                property JsonObject bluetooth: JsonObject {
+                    property string colorMode: "primary"
+                }
+                property JsonObject power: JsonObject {
+                    property string colorMode: "primary"
+                }
+                property JsonObject policies: JsonObject {
+                    property string colorMode: "primary"
                 }
                 property string bluetoothDevicesLayout: "expressive" // Options: classic, expressive
                 property JsonObject sizes: JsonObject {
@@ -4113,6 +4340,9 @@ Singleton {
                 // default so the cheatsheet does not gain a tab nobody asked
                 // for; the two hosts share one surface either way.
                 property bool enableTypingTest: true
+                // The Search Tools panel as a full-size page. Off by default:
+                // a developer surface most people never open.
+                property bool enableDevTools: false
                 property JsonObject fontSize: JsonObject {
                     property int key: Appearance.font.pixelSize.smaller
                     property int comment: Appearance.font.pixelSize.smaller
@@ -4665,11 +4895,17 @@ Singleton {
 
             property JsonObject overview: JsonObject {
                 property bool enable: true
+                // Reuse the Tablet Family's app drawer as the ii family's primary
+                // Overview surface. Search panels still use their shared content host.
+                property bool useAppDrawer: false
+                // Shows a GNOME-style workspace overview strip with live screencopies
+                // between the search bar and the app grid.
+                property bool showWorkspacesOverview: false
                 property bool showWindowPreviews: true
                 property bool enableManualScale: false
                 property real autoScaleFactor: 1.0 // Multiplier for automatic scaling (0.5 to 1.5)
                 property real scale: 0.18 // Relative to screen size (used when enableManualScale is true)
-                property string animationStyle: "zoom" // Options: "bounce", "smooth", "zoom"
+                property string animationStyle: "zoom" // Options: "bounce", "smooth", "zoom", "none"
                 property bool enableCascadeAnimation: true
                 property real rows: 2
                 property real columns: 5
@@ -4858,21 +5094,51 @@ Singleton {
                 // order and the on/off switch. Reordered from Settings; the
                 // catalogue of ids lives in SearchResultSectionRegistry.
                 property list<var> sectionOrder: [
-                    { "id": "suggested" },
-                    { "id": "aliases" },
-                    { "id": "media" },
-                    { "id": "best" },
-                    { "id": "apps" },
-                    { "id": "sites" },
-                    { "id": "controls" },
-                    { "id": "tools" },
-                    { "id": "actions" },
-                    { "id": "quicklinks" },
-                    { "id": "textSnippets" },
-                    { "id": "other" },
-                    { "id": "settings" },
-                    { "id": "files" },
-                    { "id": "continue" }
+                    {
+                        "id": "suggested"
+                    },
+                    {
+                        "id": "aliases"
+                    },
+                    {
+                        "id": "media"
+                    },
+                    {
+                        "id": "best"
+                    },
+                    {
+                        "id": "apps"
+                    },
+                    {
+                        "id": "tools"
+                    },
+                    {
+                        "id": "sites"
+                    },
+                    {
+                        "id": "controls"
+                    },
+                    {
+                        "id": "actions"
+                    },
+                    {
+                        "id": "quicklinks"
+                    },
+                    {
+                        "id": "textSnippets"
+                    },
+                    {
+                        "id": "other"
+                    },
+                    {
+                        "id": "settings"
+                    },
+                    {
+                        "id": "files"
+                    },
+                    {
+                        "id": "continue"
+                    }
                 ]
                 property string fileSearchDirectory: "/home"
                 // Image and vector hits draw themselves in the row's icon slot.
@@ -4882,10 +5148,10 @@ Singleton {
                 property bool blurFileSearchResultPreviews: false
                 property JsonObject fileSearch: JsonObject {
                     // Show files and folders from the indexed directory for a
-                    // plain query, no prefix. Off by default: this is the one
-                    // search source that costs a process launch and a filesystem
-                    // walk, so turning it on is a deliberate trade.
-                    property bool inlineResults: false
+                    // plain query, no prefix. On by default: a name typed into
+                    // Search that finds no file reads as a broken search. The
+                    // walk stays debounced, threaded and off the keystroke path.
+                    property bool inlineResults: true
                     // One or two letters match a large share of a home directory.
                     // The walk is only worth starting once the query narrows.
                     property int minimumQueryLength: 3
@@ -4907,6 +5173,19 @@ Singleton {
                     property bool includeHidden: false
                     property list<string> excludedDirectories: ["node_modules", ".git", ".cache", ".venv", "__pycache__", ".cargo", ".rustup", ".npm", ".local/share/Trash"]
                 }
+                property JsonObject fileContent: JsonObject {
+                    // ripgrep stops once this many files matched; the walk
+                    // of a whole home directory never has to finish.
+                    property int maxResults: 40
+                    property int maxFileSizeMb: 8
+                    property int minimumQueryLength: 3
+                }
+                property JsonObject calculator: JsonObject {
+                    // A currency conversion refreshes qalc's rates at most
+                    // once a day; qalc otherwise answers from months-old ones.
+                    property bool updateExchangeRates: true
+                    property int historyMaxItems: 30
+                }
                 property JsonObject fileBrowser: JsonObject {
                     // The explorer needs more room than the result-oriented
                     // panels: its file list, preview and metadata are visible
@@ -4921,6 +5200,7 @@ Singleton {
                     property string bluetooth: "<"
                     property string clipboard: ";"
                     property string fileSearch: ","
+                    property string fileContent: "'"
                     property string emojis: ":"
                     property string math: "="
                     property string shellCommand: "$"
@@ -5017,6 +5297,26 @@ Singleton {
                     property bool windowSearch: true
                     property bool fileBrowser: true
                     property bool fileSearch: true
+                    // `'` searches inside files with ripgrep.
+                    property bool fileContent: true
+                    // KDE Connect / LocalSend actions on file rows.
+                    property JsonObject phoneShare: JsonObject {
+                        property bool enable: true
+                    }
+                    property JsonObject gifs: JsonObject {
+                        property bool enable: true
+                        // KLIPY content rating: "off", "low", "medium" or "high".
+                        property string contentFilter: "medium"
+                        property int columns: 4
+                        property int perPage: 30
+                    }
+                    property JsonObject grammar: JsonObject {
+                        property bool enable: true
+                    }
+                    property JsonObject fonts: JsonObject {
+                        property bool enable: true
+                        property string sampleText: "The quick brown fox jumps over the lazy dog 0123456789"
+                    }
                     property bool math: true
                     property bool webSearch: true
                     property bool shellCommand: true
@@ -5088,12 +5388,26 @@ Singleton {
                         property int lookaheadHours: 72
                         property list<string> leagues: []
                     }
-                    property JsonObject snippets: JsonObject { property bool enable: true; property list<var> items: [] }
-                    property JsonObject notes: JsonObject { property bool enable: true }
-                    property JsonObject processes: JsonObject { property bool enable: true }
-                    property JsonObject converter: JsonObject { property bool enable: true; property string baseCurrency: "BRL" }
-                    property JsonObject tools: JsonObject { property bool enable: true }
-                    property JsonObject generators: JsonObject { property bool enable: true }
+                    property JsonObject snippets: JsonObject {
+                        property bool enable: true
+                        property list<var> items: []
+                    }
+                    property JsonObject notes: JsonObject {
+                        property bool enable: true
+                    }
+                    property JsonObject processes: JsonObject {
+                        property bool enable: true
+                    }
+                    property JsonObject converter: JsonObject {
+                        property bool enable: true
+                        property string baseCurrency: "BRL"
+                    }
+                    property JsonObject tools: JsonObject {
+                        property bool enable: true
+                    }
+                    property JsonObject generators: JsonObject {
+                        property bool enable: true
+                    }
                 }
                 property JsonObject frecencyData: JsonObject {
                     property bool trackApps: true
@@ -5101,6 +5415,11 @@ Singleton {
                     property bool trackActions: true
                 }
                 property JsonObject favorites: JsonObject {
+                    property bool enable: true
+                }
+                // Ctrl+letter shortcuts bound to results from More actions.
+                // The bindings themselves live in Persistent.states.search.
+                property JsonObject resultKeybinds: JsonObject {
                     property bool enable: true
                 }
                 property JsonObject fallbacks: JsonObject {
@@ -5114,30 +5433,102 @@ Singleton {
                 // Search-only bindings. They remain local to the focused Search
                 // field and therefore cannot collide with Hyprland global binds.
                 property list<var> keybindings: [
-                    { actionId: "actions", shortcut: "Ctrl+K" },
-                    { actionId: "favorite", shortcut: "Ctrl+P" },
-                    { actionId: "historyPrevious", shortcut: "Up" },
-                    { actionId: "historyNext", shortcut: "Down" },
-                    { actionId: "secondary", shortcut: "Ctrl+Enter" },
-                    { actionId: "copy", shortcut: "Ctrl+C" },
-                    { actionId: "save", shortcut: "Ctrl+S" },
-                    { actionId: "edit", shortcut: "Ctrl+E" },
-                    { actionId: "ocr", shortcut: "Ctrl+O" },
-                    { actionId: "create", shortcut: "Ctrl+N" },
-                    { actionId: "copyDispatch", shortcut: "Ctrl+Shift+K" },
-                    { actionId: "delete", shortcut: "Shift+Delete" },
-                    { actionId: "section", shortcut: "Tab" },
-                    { actionId: "select", shortcut: "Ctrl+Space" },
-                    { actionId: "cut", shortcut: "Ctrl+X" },
-                    { actionId: "paste", shortcut: "Ctrl+V" },
-                    { actionId: "createFolder", shortcut: "Ctrl+Shift+N" },
-                    { actionId: "duplicate", shortcut: "Ctrl+D" },
-                    { actionId: "toggleHidden", shortcut: "Ctrl+H" },
-                    { actionId: "refresh", shortcut: "Ctrl+R" },
-                    { actionId: "stageCopy", shortcut: "Ctrl+Shift+C" },
-                    { actionId: "sortFiles", shortcut: "Ctrl+Shift+S" },
-                    { actionId: "goHome", shortcut: "Ctrl+Home" },
-                    { actionId: "forward", shortcut: "Alt+Right" }
+                    {
+                        actionId: "actions",
+                        shortcut: "Ctrl+K"
+                    },
+                    {
+                        actionId: "favorite",
+                        shortcut: "Ctrl+P"
+                    },
+                    {
+                        actionId: "historyPrevious",
+                        shortcut: "Up"
+                    },
+                    {
+                        actionId: "historyNext",
+                        shortcut: "Down"
+                    },
+                    {
+                        actionId: "secondary",
+                        shortcut: "Ctrl+Enter"
+                    },
+                    {
+                        actionId: "copy",
+                        shortcut: "Ctrl+C"
+                    },
+                    {
+                        actionId: "save",
+                        shortcut: "Ctrl+S"
+                    },
+                    {
+                        actionId: "edit",
+                        shortcut: "Ctrl+E"
+                    },
+                    {
+                        actionId: "ocr",
+                        shortcut: "Ctrl+O"
+                    },
+                    {
+                        actionId: "create",
+                        shortcut: "Ctrl+N"
+                    },
+                    {
+                        actionId: "copyDispatch",
+                        shortcut: "Ctrl+Shift+K"
+                    },
+                    {
+                        actionId: "delete",
+                        shortcut: "Shift+Delete"
+                    },
+                    {
+                        actionId: "section",
+                        shortcut: "Tab"
+                    },
+                    {
+                        actionId: "select",
+                        shortcut: "Ctrl+Space"
+                    },
+                    {
+                        actionId: "cut",
+                        shortcut: "Ctrl+X"
+                    },
+                    {
+                        actionId: "paste",
+                        shortcut: "Ctrl+V"
+                    },
+                    {
+                        actionId: "createFolder",
+                        shortcut: "Ctrl+Shift+N"
+                    },
+                    {
+                        actionId: "duplicate",
+                        shortcut: "Ctrl+D"
+                    },
+                    {
+                        actionId: "toggleHidden",
+                        shortcut: "Ctrl+H"
+                    },
+                    {
+                        actionId: "refresh",
+                        shortcut: "Ctrl+R"
+                    },
+                    {
+                        actionId: "stageCopy",
+                        shortcut: "Ctrl+Shift+C"
+                    },
+                    {
+                        actionId: "sortFiles",
+                        shortcut: "Ctrl+Shift+S"
+                    },
+                    {
+                        actionId: "goHome",
+                        shortcut: "Ctrl+Home"
+                    },
+                    {
+                        actionId: "forward",
+                        shortcut: "Alt+Right"
+                    }
                 ]
                 property JsonObject appearance: JsonObject {
                     property bool accentPanels: true
@@ -5176,10 +5567,10 @@ Singleton {
                     }
                 }
                 property JsonObject nowPlaying: JsonObject {
-                    property bool enable: false          
+                    property bool enable: false
                     property bool showInlineControls: true
                     property bool tintFromArtwork: false
-                    property bool showPlayerName: true  
+                    property bool showPlayerName: true
                 }
                 property bool showNowPlayingBubble: nowPlaying.enable
                 property string connectStyle: "connect"  // Search rendered as embedded drop in Connect Mode
@@ -5354,58 +5745,56 @@ Singleton {
                     property JsonObject android: JsonObject {
                         property int columns: 4
                         property int layoutVersion: 2
-                        property list<var> pages: [
-                                [
-                                    {
-                                        "id": "brightnessSlider",
-                                        "sizeH": 1,
-                                        "sizeW": 4,
-                                        "type": "brightnessSlider"
-                                    },
-                                    {
-                                        "id": "volumeSlider",
-                                        "sizeH": 1,
-                                        "sizeW": 4,
-                                        "type": "volumeSlider"
-                                    },
-                                    {
-                                        "id": "network",
-                                        "sizeH": 1,
-                                        "sizeW": 2,
-                                        "type": "network"
-                                    },
-                                    {
-                                        "id": "bluetooth",
-                                        "sizeH": 1,
-                                        "sizeW": 2,
-                                        "type": "bluetooth"
-                                    },
-                                    {
-                                        "id": "mic",
-                                        "sizeH": 1,
-                                        "sizeW": 2,
-                                        "type": "mic"
-                                    },
-                                    {
-                                        "id": "audio",
-                                        "sizeH": 1,
-                                        "sizeW": 2,
-                                        "type": "audio"
-                                    },
-                                    {
-                                        "id": "nightLight",
-                                        "sizeH": 1,
-                                        "sizeW": 2,
-                                        "type": "nightLight"
-                                    },
-                                    {
-                                        "id": "darkMode",
-                                        "sizeH": 1,
-                                        "sizeW": 2,
-                                        "type": "darkMode"
-                                    }
-                                ]
-                        ]
+                        property list<var> pages: [[
+                                {
+                                    "id": "brightnessSlider",
+                                    "sizeH": 1,
+                                    "sizeW": 4,
+                                    "type": "brightnessSlider"
+                                },
+                                {
+                                    "id": "volumeSlider",
+                                    "sizeH": 1,
+                                    "sizeW": 4,
+                                    "type": "volumeSlider"
+                                },
+                                {
+                                    "id": "network",
+                                    "sizeH": 1,
+                                    "sizeW": 2,
+                                    "type": "network"
+                                },
+                                {
+                                    "id": "bluetooth",
+                                    "sizeH": 1,
+                                    "sizeW": 2,
+                                    "type": "bluetooth"
+                                },
+                                {
+                                    "id": "mic",
+                                    "sizeH": 1,
+                                    "sizeW": 2,
+                                    "type": "mic"
+                                },
+                                {
+                                    "id": "audio",
+                                    "sizeH": 1,
+                                    "sizeW": 2,
+                                    "type": "audio"
+                                },
+                                {
+                                    "id": "nightLight",
+                                    "sizeH": 1,
+                                    "sizeW": 2,
+                                    "type": "nightLight"
+                                },
+                                {
+                                    "id": "darkMode",
+                                    "sizeH": 1,
+                                    "sizeW": 2,
+                                    "type": "darkMode"
+                                }
+                            ]]
                     }
                 }
 

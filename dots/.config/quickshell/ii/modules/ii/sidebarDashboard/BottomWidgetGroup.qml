@@ -30,6 +30,7 @@ Rectangle {
     property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
     property bool forceCollapsed: false
     readonly property bool effectivelyCollapsed: collapsed || forceCollapsed
+    property bool keepWarm: false
     property int entranceTrigger: -1
     property int contentEntranceTrigger: -1
     readonly property bool entranceAnimationsEnabled: Config.options.sidebar.dashboardEntranceAnimations
@@ -70,47 +71,55 @@ Rectangle {
 
     Component {
         id: calendarWidgetComponent
-        CalendarWidget {}
+        CalendarWidget {
+            entranceTrigger: root.contentEntranceTrigger
+        }
     }
     Component {
         id: todoWidgetComponent
-        TodoWidget {}
+        TodoWidget {
+            entranceTrigger: root.contentEntranceTrigger
+        }
     }
     Component {
         id: timerWidgetComponent
-        PomodoroWidget {}
+        PomodoroWidget {
+            entranceTrigger: root.contentEntranceTrigger
+        }
     }
     Component {
         id: notesWidgetComponent
-        NotesDashboardWidget {}
+        NotesDashboardWidget {
+            entranceTrigger: root.contentEntranceTrigger
+        }
     }
 
-    // The optimized default loads the selected widget after the outer slide.
-    // The explicit entrance-animation opt-in loads it with the open request;
-    // either way it stays warm for this dashboard instance afterwards.
+    // A retained dashboard loads the selected widget while hidden. A cold
+    // dashboard starts its asynchronous Loader at the open request, so the
+    // outer width motion never becomes a reason for a visible blank group.
     property bool contentActivated: false
     property bool outerSidebarAnimating: GlobalStates.rightSidebarAnimating
+    property bool entrancePending: false
 
     function activateContentWhenSafe() {
         contentActivated = PerformancePolicy.nextDeferredContentReady(
             contentActivated,
             GlobalStates.sidebarRightOpen,
-            root.outerSidebarAnimating,
-            root.entranceAnimationsEnabled
+            root.keepWarm
         );
     }
 
     onOuterSidebarAnimatingChanged: {
-        if (!outerSidebarAnimating)
+        if (!outerSidebarAnimating) {
             root.activateContentWhenSafe();
+            if (root.entrancePending && !root.effectivelyCollapsed) {
+                root.entrancePending = false;
+                root.triggerContentEntrance();
+            }
+        }
     }
 
-    Component.onCompleted: {
-        if (root.entranceAnimationsEnabled)
-            root.activateContentWhenSafe();
-        else
-            Qt.callLater(root.activateContentWhenSafe);
-    }
+    Component.onCompleted: root.activateContentWhenSafe()
 
     onEffectivelyCollapsedChanged: {
         if (!effectivelyCollapsed)
@@ -162,24 +171,24 @@ Rectangle {
     Connections {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
-            if (GlobalStates.sidebarRightOpen) {
-                if (root.entranceAnimationsEnabled)
-                    root.activateContentWhenSafe();
-                else
-                // Let target-width bindings start the outer animation first.
-                    Qt.callLater(root.activateContentWhenSafe);
-            }
+            if (GlobalStates.sidebarRightOpen)
+                root.activateContentWhenSafe();
         }
     }
 
     onStateChanged: {
         if (state === "collapsed") {
+            root.entrancePending = false;
             chevronUpAnim.start();
         } else if (state === "expanded") {
             chevronDownAnim.start();
-            if (GlobalStates.sidebarRightOpen && !root.outerSidebarAnimating
-                    && root.entranceTrigger >= 0)
-                root.triggerContentEntrance();
+            if (GlobalStates.sidebarRightOpen) {
+                if (root.outerSidebarAnimating) {
+                    root.entrancePending = true;
+                } else if (root.entranceTrigger >= 0) {
+                    root.triggerContentEntrance();
+                }
+            }
         }
     }
 
@@ -303,8 +312,7 @@ Rectangle {
                         opacity: _navBtnDone ? 1 : _navBtnOpacity
 
                         function finishEntrance() {
-                            if (navEntranceController.item)
-                                navEntranceController.item.stop();
+                            navEntranceStarter.stop();
                             _navBtnDone = true;
                             _navBtnScale = 1;
                             _navBtnOpacity = 1;
@@ -318,13 +326,11 @@ Rectangle {
                             _navBtnDone = false;
                             _navBtnScale = 0.75;
                             _navBtnOpacity = 0;
-                            Qt.callLater(function() {
-                                if (root.entranceAnimationsEnabled && navEntranceController.item)
-                                    navEntranceController.item.restart();
-                            });
+                            navEntranceStarter.requestStart();
                         }
 
-                        Component.onCompleted: finishEntrance()
+                        Component.onCompleted: root.contentEntranceTrigger >= 0
+                            ? startEntrance() : finishEntrance()
 
                         Connections {
                             target: root
@@ -354,6 +360,12 @@ Rectangle {
                                     ScriptAction { script: navButton._navBtnDone = true }
                                 }
                             }
+                        }
+
+                        DeferredAnimationStarter {
+                            id: navEntranceStarter
+                            controller: navEntranceController
+                            enabled: root.entranceAnimationsEnabled
                         }
 
                     }
@@ -414,17 +426,8 @@ Rectangle {
                     root.previousIndex = idx;
                 }
 
-                onLoaded: {
-                    if (tabStack.item && tabStack.item.hasOwnProperty("entranceTrigger"))
-                        tabStack.item.entranceTrigger = root.contentEntranceTrigger;
-                }
-
                 Connections {
                     target: root
-                    function onContentEntranceTriggerChanged() {
-                        if (tabStack.item && tabStack.item.hasOwnProperty("entranceTrigger"))
-                            tabStack.item.entranceTrigger = root.contentEntranceTrigger;
-                    }
                     function onSelectedTabChanged() {
                         const idx = Math.max(0, Math.min(root.selectedTab, root.tabs.length - 1));
                         if (!root.contentActivated || !tabStack.item) {

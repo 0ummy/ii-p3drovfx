@@ -13,6 +13,9 @@ import qs.modules.ii.bar.shared
 
 RowLayout {
     id: root
+    // Every motion in the overview and its panels answers to one switch:
+    // Settings -> Overview -> Animation style -> None.
+    readonly property bool animationsDisabled: Config.options.overview.animationStyle === "none"
     spacing: 6
     property bool animateWidth: false
     property bool clipboardMode: false
@@ -400,6 +403,7 @@ RowLayout {
             : ColorUtils.transparentize(Appearance.colors.colSubtext)
 
         Behavior on placeholderTextColor {
+            enabled: !root.animationsDisabled
             ColorAnimation {
                 duration: Appearance.animation.elementMoveFast.duration + Math.round(100 * Appearance.animMultiplier)
                 easing.type: Easing.BezierSpline
@@ -408,6 +412,7 @@ RowLayout {
         }
 
         Behavior on implicitHeight {
+            enabled: !root.animationsDisabled
             NumberAnimation {
                 duration: Appearance.animation.elementMoveFast.duration + Math.round(100 * Appearance.animMultiplier)
                 easing.type: Easing.BezierSpline
@@ -476,6 +481,15 @@ RowLayout {
             }
             if (root.matchesShortcut(event, "favorite", "Ctrl+P") && !root.activePanelMode) {
                 root.toggleFavorite();
+                event.accepted = true;
+                return;
+            }
+            // Ctrl+letter keybinds the user bound to results. Plain Search
+            // only: a panel owns its Ctrl shortcuts and AI mode lists no rows.
+            // A letter nobody bound falls through to the field as before.
+            if (!root.activePanelMode && !root.aiModeActive && event.modifiers === Qt.ControlModifier
+                    && event.key >= Qt.Key_A && event.key <= Qt.Key_Z
+                    && LauncherSearch.runResultKeybind(String.fromCharCode(event.key).toLowerCase())) {
                 event.accepted = true;
                 return;
             }

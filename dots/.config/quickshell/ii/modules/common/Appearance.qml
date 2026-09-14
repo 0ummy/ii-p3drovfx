@@ -236,7 +236,26 @@ Singleton {
         property int large: Math.round(24 * scale)
         property int verylarge: Math.round(32 * scale)
         property int full: scale === 0 ? 0 : 9999
-        property int screenRounding: large
+        property int screenRounding: {
+            if (scale === 0)
+                return 0;
+
+            // Harmonious concentric screen rounding (UI/UX concentric radius rule):
+            // Outer Screen Radius = Bar Radius + Margins between bar and screen edge
+            if (BarInteraction.cornerStyle === 1 || BarInteraction.cornerStyle === 3 || BarInteraction.cornerStyle === 0) {
+                const isVertical = BarPlacement.vertical;
+                const barDim = isVertical
+                    ? (root.sizes?.baseVerticalBarWidth ?? Config.options?.bar?.sizes?.width ?? 44)
+                    : (root.sizes?.baseBarHeight ?? Config.options?.bar?.sizes?.height ?? 40);
+                const barRadius = Math.round(barDim / 2);
+                const barMargin = (BarInteraction.cornerStyle === 1)
+                    ? (root.sizes?.hyprlandGapsOut ?? Config.options?.appearance?.gapsOut ?? 5)
+                    : 0;
+                return barRadius + barMargin;
+            }
+
+            return large;
+        }
         property int windowRounding: root.windowRounding
     }
 
@@ -378,6 +397,11 @@ Singleton {
         }
         script += "hl.layer_rule({ name = 'ii:appearance:bar', match = { namespace = 'quickshell:(bar|floatingNotch)' }, blur = true, ignore_alpha = " + barA + " }) ";
         script += "hl.layer_rule({ name = 'ii:appearance:background', match = { namespace = 'quickshell:background' }, blur = false }) ";
+        // Both Media Mode designs share this namespace. The classic one relies on
+        // compositor blur; the Immersive one draws its own and, over the music video,
+        // compositor blur would hit only the pixels above ignore_alpha and carve
+        // sharp holes into it. So blur follows the design that is selected.
+        script += "hl.layer_rule({ name = 'ii:appearance:media-mode', match = { namespace = 'quickshell:mediaMode' }, blur = " + (root.mediaModeImmersive ? "false" : "true") + " }) ";
         script += "hl.layer_rule({ name = 'ii:appearance:corners', match = { namespace = 'quickshell:screenCorners' }, order = 10 }) ";
         script += "hl.layer_rule({ name = 'ii:appearance:session', match = { namespace = 'quickshell:session' }, blur = true, ignore_alpha = 0.0 }) ";
         script += "hl.layer_rule({ name = 'ii:appearance:task-view', match = { namespace = 'quickshell:wTaskView' }, blur = true, ignore_alpha = 0.0 }) ";
@@ -401,6 +425,8 @@ Singleton {
     onBarIgnoreAlphaChanged: root.pushHyprlandLayerRules()
     onPopupBlurEnabledChanged: root.pushHyprlandLayerRules()
     onPopupIgnoreAlphaChanged: root.pushHyprlandLayerRules()
+    readonly property bool mediaModeImmersive: Config.options?.background?.mediaMode?.immersive ?? false
+    onMediaModeImmersiveChanged: root.pushHyprlandLayerRules()
 
     Connections {
         target: Config.options?.appearance?.transparency ?? null
@@ -475,7 +501,7 @@ Singleton {
         root.applyHyprlandBorder();
 
         if (Config.options.appearance.gapsIn !== undefined) {
-            Quickshell.execDetached(["hyprctl", "eval", "hl.config({ general = { gaps_in = '" + Config.options.appearance.gapsIn + "' } })"]);
+            Quickshell.execDetached(["hyprctl", "eval", "hl.config({ general = { gaps_in = '" + root.effectiveGapsIn + "' } })"]);
         }
         if (Config.options.appearance.gapsOut !== undefined) {
             Quickshell.execDetached(["hyprctl", "eval", "hl.config({ general = { gaps_out = '" + Config.options.appearance.gapsOut + "' } })"]);
@@ -508,9 +534,16 @@ Singleton {
     }
 
     property int gapsIn: Config.options.appearance.gapsIn ?? 4
-    onGapsInChanged: {
+    /// What Hyprland actually gets. The tablet family's split handle lives in the gutter
+    /// between tiled windows, so there the gutter is at least as wide as the handle —
+    /// otherwise Hyprland lays the windows out underneath it.
+    readonly property int effectiveGapsIn: (PanelFamily.isTablet && (Config.options?.tablet?.windows?.splitHandles ?? true))
+        ? Math.max(root.gapsIn, Math.ceil((Config.options?.tablet?.windows?.splitHandleWidth ?? 12) / 2)
+            + Math.max(0, Config.options?.tablet?.windows?.splitHandleSpacing ?? 4))
+        : root.gapsIn
+    onEffectiveGapsInChanged: {
         if (Config.ready) {
-            Quickshell.execDetached(["hyprctl", "eval", "hl.config({ general = { gaps_in = '" + gapsIn + "' } })"]);
+            Quickshell.execDetached(["hyprctl", "eval", "hl.config({ general = { gaps_in = '" + root.effectiveGapsIn + "' } })"]);
         }
     }
 
