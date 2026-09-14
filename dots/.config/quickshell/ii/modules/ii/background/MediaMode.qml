@@ -701,7 +701,7 @@ Item { // Fullscreen MediaMode instance
                             implicitHeight: 36
                             implicitWidth: localSourceContent.implicitWidth + 24
                             buttonRadius: Appearance.rounding.full
-                            colBackground: isActive ? root.dynamicAccentColor : ColorUtils.transparentize(Appearance.colors.colLayer2, 0.4)
+                            colBackground: isActive ? root.dynamicAccentColor : Appearance.colors.colLayer2
                             colBackgroundHover: isActive ? ColorUtils.mix(root.dynamicAccentColor, Appearance.colors.colLayer1Hover, 0.85) : Appearance.colors.colLayer2Hover
                             colBackgroundActive: isActive ? ColorUtils.mix(root.dynamicAccentColor, Appearance.colors.colLayer1Active, 0.7) : Appearance.colors.colLayer2Active
                             onClicked: {

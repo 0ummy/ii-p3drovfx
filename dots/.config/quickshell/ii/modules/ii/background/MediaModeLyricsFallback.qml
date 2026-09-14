@@ -53,10 +53,10 @@ Item {
         implicitWidth: actionRow.implicitWidth + 28
         buttonRadius: Appearance.rounding.full
         colBackground: emphasized
-            ? ColorUtils.transparentize(root.activeColor, 0.25)
-            : ColorUtils.transparentize(root.surfaceColor, 0.45)
+            ? root.activeColor
+            : root.surfaceColor
         colBackgroundHover: emphasized
-            ? ColorUtils.transparentize(root.activeColor, 0.12)
+            ? ColorUtils.mix(root.activeColor, Appearance.colors.colLayer1Hover, 0.85)
             : root.surfaceHoverColor
         colBackgroundActive: root.surfaceActiveColor
 
@@ -68,7 +68,7 @@ Item {
             MaterialSymbol {
                 iconSize: 17
                 color: actionButton.emphasized
-                    ? root.activeColor : root.onSurfaceColor
+                    ? ColorUtils.getContrastingTextColor(root.activeColor) : root.textColor
                 text: actionButton.iconName
             }
 
@@ -77,7 +77,7 @@ Item {
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 color: actionButton.emphasized
-                    ? root.activeColor : root.onSurfaceColor
+                    ? ColorUtils.getContrastingTextColor(root.activeColor) : root.textColor
             }
         }
     }
@@ -236,10 +236,10 @@ Item {
                     implicitWidth: chipRow.implicitWidth + 20
                     implicitHeight: 30
                     buttonRadius: Appearance.rounding.full
-                    colBackground: ColorUtils.transparentize(root.surfaceColor, 0.45)
+                    colBackground: root.surfaceColor
                     colBackgroundHover: root.surfaceHoverColor
                     colBackgroundActive: root.surfaceActiveColor
-                    opacity: providerChip.disabled ? 0.45 : 1
+                    opacity: providerChip.disabled ? 0.72 : 1
                     enabled: !providerChip.disabled
 
                     onClicked: {
@@ -254,7 +254,7 @@ Item {
 
                         MaterialSymbol {
                             iconSize: 14
-                            color: root.onSurfaceColor
+                            color: root.textColor
                             text: providerChip.modelData.icon
                         }
 
@@ -262,7 +262,7 @@ Item {
                             text: providerChip.modelData.label
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             font.weight: Font.Medium
-                            color: root.onSurfaceColor
+                            color: root.textColor
                         }
 
                         MaterialSymbol {
